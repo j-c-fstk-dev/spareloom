@@ -4,8 +4,10 @@ let config,
   token,
   online = false,
   busy = false;
+let activeChat, accountId;
 function controls() {
   el("new").disabled = busy;
+  for (const link of el("recents").children) link.disabled = busy;
   el("send").disabled = !token || !online || busy;
   el("signin").hidden = Boolean(token);
   el("account").hidden = Boolean(token);
@@ -77,16 +79,44 @@ async function status() {
   el("lamp").classList.toggle("online", online);
   controls();
 }
-function entry(author, text) {
-  el("empty").hidden = true;
-  const item = document.createElement("p"),
-    name = document.createElement("b"),
-    content = document.createElement("span");
-  item.className = author === "You" ? "entry user" : "entry";
+function selectChat(chat) {
+  if (activeChat) {
+    activeChat.draft = el("prompt").value;
+    activeChat.panel.hidden = true;
+    activeChat.link.removeAttribute("aria-current");
+  }
+  activeChat = chat;
+  el("empty").hidden = Boolean(chat);
+  el("prompt").value = chat?.draft || "";
+  el("chat-title").textContent = chat?.link.textContent || "New chat";
+  if (chat) {
+    chat.panel.hidden = false;
+    chat.link.setAttribute("aria-current", "page");
+  }
+  if (compact.matches) sidebar(false);
+  el("thread").scrollTop = el("thread").scrollHeight;
+}
+function createChat(title) {
+  const panel = document.createElement("section");
+  const link = document.createElement("button");
+  link.textContent = title;
+  link.title = title;
+  link.disabled = busy;
+  const chat = {panel, link, draft: el("prompt").value};
+  link.onclick = () => selectChat(chat);
+  el("entries").append(panel);
+  el("recents").prepend(link);
+  selectChat(chat);
+}
+function entry(turn, author, text) {
+  const item = document.createElement("div");
+  const name = document.createElement("b");
+  const content = document.createElement("span");
+  item.className = author === "You" ? "entry user" : "entry assistant";
   name.textContent = author;
   content.textContent = text;
   item.append(name, content);
-  el("entries").append(item);
+  turn.append(item);
   item.scrollIntoView({ block: "nearest" });
   return content;
 }
@@ -104,13 +134,7 @@ el("close").onclick = () => {
 };
 el("new").onclick = () => {
   if (busy) return;
-  el("entries")
-    .querySelectorAll(".entry")
-    .forEach((item) => item.remove());
-  el("recents").replaceChildren();
-  el("empty").hidden = false;
-  el("prompt").value = "";
-  if (compact.matches) sidebar(false);
+  selectChat(null);
   el("prompt").focus();
 };
 el("prompt").addEventListener("keydown", (event) => {
@@ -133,6 +157,12 @@ el("login").onsubmit = async (event) => {
       Object.fromEntries(new FormData(form)),
       null,
     );
+    if (accountId && accountId !== session.user.id) {
+      selectChat(null);
+      el("entries").querySelectorAll("section").forEach(panel => panel.remove());
+      el("recents").replaceChildren();
+    }
+    accountId = session.user.id;
     token = session.access_token;
     form.reset();
     if (compact.matches) sidebar(false);
@@ -151,18 +181,16 @@ el("composer").onsubmit = async (event) => {
   controls();
   const id = crypto.randomUUID();
   const start = performance.now();
-  const question = entry("You", prompt);
-  const link = document.createElement("button");
-  link.textContent = prompt;
-  link.onclick = () => {
-    if (compact.matches) sidebar(false);
-    question.scrollIntoView({ block: "center" });
-  };
-  el("recents").prepend(link);
-  const message = entry("Spareloom", "");
+  if (!activeChat) createChat(prompt);
+  const turn = document.createElement("article");
+  turn.className = "turn";
+  activeChat.panel.append(turn);
+  entry(turn, "You", prompt);
+  const message = entry(turn, "Spareloom", "");
   const info = document.createElement("small");
+  info.setAttribute("role", "status");
   message.after(info);
-  info.textContent = "Submitting…";
+  info.textContent = "Sending…";
   let first;
   const elapsed = () => ((performance.now() - start) / 1000).toFixed(1);
   try {
@@ -194,27 +222,35 @@ el("composer").onsubmit = async (event) => {
         if (following) thread.scrollTop = thread.scrollHeight;
       }
       if (result.state === "completed") {
-        info.textContent = `First text ${first}s · Total ${elapsed()}s`;
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = "Response details";
+        const timing = document.createElement("small");
+        timing.textContent = `First text ${first}s · Total ${elapsed()}s`;
+        details.append(summary, timing);
+        info.replaceWith(details);
         return;
       }
       if (result.state === "expired" || result.state === "failed") {
         const reason = result.state === "expired"
           ? "Request expired."
-          : "Generation interrupted. Check the operator terminal for details.";
+          : "Generation stopped before the answer was complete.";
+        info.className = "problem";
         info.textContent = first
-          ? `First text ${first}s · Partial response · ${reason}`
+          ? `Partial response · ${reason}`
           : reason;
         return;
       }
       info.textContent = first
-        ? `First text ${first}s · Generating…`
+        ? "Writing…"
         : result.state === "queued"
           ? "Waiting for the node…"
-          : "Generating a response…";
+          : `Waiting for the first words… ${Math.floor(performance.now() / 1000 - start / 1000)}s`;
       await wait(1500);
     }
     throw Error("Request timed out.");
   } catch (err) {
+    info.className = "problem";
     info.textContent = err.message;
   } finally {
     busy = false;

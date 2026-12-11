@@ -206,10 +206,7 @@ footer {
   background: #223958;
   padding: 10px 16px;
 }
-.user b {
-  position: absolute;
-  clip-path: inset(100%);
-}
+.user b { color: #c1d5ee; }
 footer {
   padding-top: 8px;
   padding-bottom: max(8px, env(safe-area-inset-bottom));
@@ -258,3 +255,17 @@ textarea {
     padding-inline: 12px;
   }
 }
+
+.heading { min-width: 0; flex: 1; }
+.heading strong, .heading span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heading #model { font-size: .75rem; color: #bbbcb6; }
+.status { flex: none; }
+nav button[aria-current] { background: #303330; color: #f2f8f3; }
+.turn { padding: 18px 0 22px; }
+.turn + .turn { border-top: 1px solid #343633; }
+.turn .entry { margin-top: 0; margin-bottom: 0; }
+.turn .assistant { margin-top: 18px; }
+.assistant > span { display: block; }
+.assistant details { color: #a8ada7; font-size: .78rem; margin-top: 8px; }
+.assistant summary { width: fit-content; cursor: pointer; }
+.entry .problem { color: #efca90; border-left: 2px solid #ac8652; padding-left: 8px; }
