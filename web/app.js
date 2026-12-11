@@ -177,7 +177,7 @@ el("composer").onsubmit = async (event) => {
       if (!error.unconfirmed) throw error;
       // The server may have queued the job even if every acknowledgement was lost.
     }
-    const until = Date.now() + 260000;
+    const until = Date.now() + 17 * 60 * 1000;
     while (Date.now() < until) {
       const result = await retryRequest(
         () => rpc("result", { request_id: id }),
@@ -197,10 +197,15 @@ el("composer").onsubmit = async (event) => {
         info.textContent = `First text ${first}s · Total ${elapsed()}s`;
         return;
       }
-      if (["expired", "failed"].includes(result.state))
-        throw Error(
-          "The node could not finish this request. Please try again.",
-        );
+      if (result.state === "expired" || result.state === "failed") {
+        const reason = result.state === "expired"
+          ? "Request expired."
+          : "Generation interrupted. Check the operator terminal for details.";
+        info.textContent = first
+          ? `First text ${first}s · Partial response · ${reason}`
+          : reason;
+        return;
+      }
       info.textContent = first
         ? `First text ${first}s · Generating…`
         : result.state === "queued"

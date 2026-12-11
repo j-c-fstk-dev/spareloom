@@ -1,4 +1,5 @@
 """Run the single-node pilot worker with Python 3.10+."""
+import getpass
 import json
 import os
 import threading
@@ -22,12 +23,15 @@ def generate(endpoint, model, prompt, publish):
     request = Request(endpoint + "/chat/completions", json.dumps(payload).encode(),
                       {"Content-Type": "application/json", "Accept": "text/event-stream"})
     started = time.monotonic()
+    last_text = started
     published = None
     answer = ""
-    with urlopen(request, timeout=135) as response:
+    with urlopen(request, timeout=150) as response:
         for line in response:
             now = time.monotonic()
-            if now - started > 135:
+            if now - last_text > 150:
+                raise TimeoutError("Model produced no new text for 150 seconds")
+            if now - started > 15 * 60:
                 raise TimeoutError("Generation deadline reached")
             if not line.startswith(b"data:"):
                 continue
@@ -45,6 +49,7 @@ def generate(endpoint, model, prompt, publish):
             delta = choices[0].get("delta", {}).get("content")
             if not delta:
                 continue
+            last_text = now
             answer += delta
             if len(answer) > 64000:
                 raise ValueError("Response too large")
@@ -91,6 +96,9 @@ def work(session, endpoint, model):
                         print("Partial response update unavailable.", flush=True)
 
                 result = generate(endpoint, model, task["prompt"], publish)
+            except TimeoutError as error:
+                print(f"Model generation timed out: {error}", flush=True)
+                result = None
             except (OSError, ValueError, KeyError, IndexError, TypeError):
                 print("Local inference failed. Check the model server.", flush=True)
                 result = None
@@ -107,7 +115,7 @@ def main():
     endpoint = os.getenv("MODEL_BASE_URL", "http://127.0.0.1:8080/v1").rstrip("/")
     if urlsplit(endpoint).hostname not in {"localhost", "127.0.0.1", "::1"}:
         raise SystemExit("MODEL_BASE_URL must point to a loopback address.")
-    credentials = {"email": os.environ["OPERATOR_EMAIL"], "password": os.environ["OPERATOR_PASSWORD"]}
+    credentials = {"email": os.environ["OPERATOR_EMAIL"], "password": os.environ.get("OPERATOR_PASSWORD") or getpass.getpass("Operator password: ")}
     print("Connecting to the pilot. Press Ctrl+C to stop.", flush=True)
     while True:
         try:
