@@ -18,6 +18,9 @@ async function api(path, body, auth = token) {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(15000),
   });
+  if ([408, 429, 500, 502, 503, 504].includes(res.status)) {
+    throw Object.assign(new Error("Service temporarily unavailable."), { retryable: true });
+  }
   const data = await res.json();
   if (!res.ok) {
     if (res.status === 401 && auth) {
@@ -31,6 +34,24 @@ async function api(path, body, auth = token) {
   return data;
 }
 const rpc = (name, body = {}) => api("/rest/v1/rpc/pilot_" + name, body);
+async function retryRequest(call, deadline, message) {
+  let delay = 1500;
+  while (true) {
+    try {
+      return await call();
+    } catch (error) {
+      const interrupted = ["TimeoutError", "AbortError", "TypeError"].includes(error.name);
+      if (!interrupted && !error.retryable) throw error;
+      if (Date.now() + delay >= deadline) {
+        throw Object.assign(new Error("Connection interrupted. The request status could not be confirmed."), { unconfirmed: true });
+      }
+      message.textContent = "Connection interrupted. Reconnecting to the same request…";
+      await wait(delay);
+      delay = Math.min(delay * 2, 8000);
+    }
+  }
+}
+
 async function status() {
   try {
     const node = await rpc("status");
@@ -86,11 +107,24 @@ el("composer").onsubmit = async (event) => {
   entry("You", prompt);
   const message = entry("Spareloom", "Submitting…");
   try {
-    await rpc("submit", { request_id: id, message: prompt });
-    el("prompt").value = "";
+    try {
+      await retryRequest(
+        () => rpc("submit", { request_id: id, message: prompt }),
+        Date.now() + 60000,
+        message,
+      );
+      el("prompt").value = "";
+    } catch (error) {
+      if (!error.unconfirmed) throw error;
+      // The server may have queued the job even if every acknowledgement was lost.
+    }
     const until = Date.now() + 260000;
     while (Date.now() < until) {
-      const result = await rpc("result", { request_id: id });
+      const result = await retryRequest(
+        () => rpc("result", { request_id: id }),
+        until,
+        message,
+      );
       if (!result) throw Error("Request unavailable.");
       if (result.state === "completed") {
         message.textContent = result.answer;
