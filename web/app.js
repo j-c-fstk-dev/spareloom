@@ -5,7 +5,9 @@ let config,
   online = false,
   busy = false;
 function controls() {
+  el("new").disabled = busy;
   el("send").disabled = !token || !online || busy;
+  el("signin").hidden = Boolean(token);
   el("account").hidden = Boolean(token);
   el("logout").hidden = !token || busy;
 }
@@ -19,7 +21,9 @@ async function api(path, body, auth = token) {
     signal: AbortSignal.timeout(15000),
   });
   if ([408, 429, 500, 502, 503, 504].includes(res.status)) {
-    throw Object.assign(new Error("Service temporarily unavailable."), { retryable: true });
+    throw Object.assign(new Error("Service temporarily unavailable."), {
+      retryable: true,
+    });
   }
   const data = await res.json();
   if (!res.ok) {
@@ -34,18 +38,26 @@ async function api(path, body, auth = token) {
   return data;
 }
 const rpc = (name, body = {}) => api("/rest/v1/rpc/pilot_" + name, body);
-async function retryRequest(call, deadline, message) {
+async function retryRequest(call, deadline, statusLabel) {
   let delay = 1500;
   while (true) {
     try {
       return await call();
     } catch (error) {
-      const interrupted = ["TimeoutError", "AbortError", "TypeError"].includes(error.name);
+      const interrupted = ["TimeoutError", "AbortError", "TypeError"].includes(
+        error.name,
+      );
       if (!interrupted && !error.retryable) throw error;
       if (Date.now() + delay >= deadline) {
-        throw Object.assign(new Error("Connection interrupted. The request status could not be confirmed."), { unconfirmed: true });
+        throw Object.assign(
+          new Error(
+            "Connection interrupted. The request status could not be confirmed.",
+          ),
+          { unconfirmed: true },
+        );
       }
-      message.textContent = "Connection interrupted. Reconnecting to the same request…";
+      statusLabel.textContent =
+        "Connection interrupted. Reconnecting to the same request…";
       await wait(delay);
       delay = Math.min(delay * 2, 8000);
     }
@@ -70,14 +82,47 @@ function entry(author, text) {
   const item = document.createElement("p"),
     name = document.createElement("b"),
     content = document.createElement("span");
-  item.className = "entry";
+  item.className = author === "You" ? "entry user" : "entry";
   name.textContent = author;
   content.textContent = text;
   item.append(name, content);
-  el("thread").append(item);
+  el("entries").append(item);
   item.scrollIntoView({ block: "nearest" });
   return content;
 }
+function sidebar(open) {
+  el("sidebar").hidden = !open;
+  el("menu").setAttribute("aria-expanded", String(open));
+}
+const compact = matchMedia("(max-width:720px)");
+sidebar(!compact.matches);
+compact.addEventListener("change", () => sidebar(!compact.matches));
+el("menu").onclick = () => sidebar(el("sidebar").hidden);
+el("close").onclick = () => {
+  sidebar(false);
+  el("menu").focus();
+};
+el("new").onclick = () => {
+  if (busy) return;
+  el("entries")
+    .querySelectorAll(".entry")
+    .forEach((item) => item.remove());
+  el("recents").replaceChildren();
+  el("empty").hidden = false;
+  el("prompt").value = "";
+  if (compact.matches) sidebar(false);
+  el("prompt").focus();
+};
+el("prompt").addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && event.ctrlKey && !event.isComposing) {
+    event.preventDefault();
+    if (!event.repeat && !el("send").disabled) el("composer").requestSubmit();
+  }
+});
+el("signin").onclick = () => {
+  sidebar(true);
+  el("login").elements.email.focus();
+};
 el("login").onsubmit = async (event) => {
   event.preventDefault();
   if (!config) return;
@@ -90,6 +135,7 @@ el("login").onsubmit = async (event) => {
     );
     token = session.access_token;
     form.reset();
+    if (compact.matches) sidebar(false);
     el("notice").textContent = "";
     controls();
   } catch (err) {
@@ -104,14 +150,27 @@ el("composer").onsubmit = async (event) => {
   busy = true;
   controls();
   const id = crypto.randomUUID();
-  entry("You", prompt);
-  const message = entry("Spareloom", "Submitting…");
+  const start = performance.now();
+  const question = entry("You", prompt);
+  const link = document.createElement("button");
+  link.textContent = prompt;
+  link.onclick = () => {
+    if (compact.matches) sidebar(false);
+    question.scrollIntoView({ block: "center" });
+  };
+  el("recents").prepend(link);
+  const message = entry("Spareloom", "");
+  const info = document.createElement("small");
+  message.after(info);
+  info.textContent = "Submitting…";
+  let first;
+  const elapsed = () => ((performance.now() - start) / 1000).toFixed(1);
   try {
     try {
       await retryRequest(
         () => rpc("submit", { request_id: id, message: prompt }),
         Date.now() + 60000,
-        message,
+        info,
       );
       el("prompt").value = "";
     } catch (error) {
@@ -123,26 +182,35 @@ el("composer").onsubmit = async (event) => {
       const result = await retryRequest(
         () => rpc("result", { request_id: id }),
         until,
-        message,
+        info,
       );
       if (!result) throw Error("Request unavailable.");
-      if (result.state === "completed") {
+      if (result.answer && result.answer !== message.textContent) {
+        const thread = el("thread");
+        const following =
+          thread.scrollHeight - thread.scrollTop - thread.clientHeight < 70;
         message.textContent = result.answer;
+        first ??= elapsed();
+        if (following) thread.scrollTop = thread.scrollHeight;
+      }
+      if (result.state === "completed") {
+        info.textContent = `First text ${first}s · Total ${elapsed()}s`;
         return;
       }
       if (["expired", "failed"].includes(result.state))
         throw Error(
           "The node could not finish this request. Please try again.",
         );
-      message.textContent =
-        result.state === "queued"
+      info.textContent = first
+        ? `First text ${first}s · Generating…`
+        : result.state === "queued"
           ? "Waiting for the node…"
           : "Generating a response…";
       await wait(1500);
     }
     throw Error("Request timed out.");
   } catch (err) {
-    message.textContent = err.message;
+    info.textContent = err.message;
   } finally {
     busy = false;
     controls();

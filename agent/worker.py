@@ -16,15 +16,42 @@ def post(url, body, headers=None, timeout=12):
     return json.loads(raw) if raw.strip() else None
 
 
-def generate(endpoint, model, prompt):
-    response = post(endpoint + "/chat/completions", {
-        "model": model, "messages": [{"role": "user", "content": prompt}],
-        "max_tokens": 384, "stream": False,
-    }, timeout=135)
-    answer = response["choices"][0]["message"]["content"]
-    if not isinstance(answer, str) or not answer.strip() or len(answer) > 64000:
-        raise ValueError("Invalid model response")
-    return answer
+def generate(endpoint, model, prompt, publish):
+    payload = {"model": model, "messages": [{"role": "user", "content": prompt}],
+               "max_tokens": 384, "stream": True}
+    request = Request(endpoint + "/chat/completions", json.dumps(payload).encode(),
+                      {"Content-Type": "application/json", "Accept": "text/event-stream"})
+    started = time.monotonic()
+    published = None
+    answer = ""
+    with urlopen(request, timeout=135) as response:
+        for line in response:
+            now = time.monotonic()
+            if now - started > 135:
+                raise TimeoutError("Generation deadline reached")
+            if not line.startswith(b"data:"):
+                continue
+            data = line[5:].strip()
+            if data == b"[DONE]":
+                if answer.strip():
+                    return answer
+                break
+            chunk = json.loads(data)
+            if "error" in chunk:
+                raise ValueError("Model stream failed")
+            choices = chunk.get("choices", [])
+            if not choices:
+                continue
+            delta = choices[0].get("delta", {}).get("content")
+            if not delta:
+                continue
+            answer += delta
+            if len(answer) > 64000:
+                raise ValueError("Response too large")
+            if published is None or now - published >= 1.5:
+                publish(answer)
+                published = time.monotonic()
+    raise ValueError("Incomplete model stream")
 
 
 def check_model(endpoint, model):
@@ -56,7 +83,14 @@ def work(session, endpoint, model):
         pulse.start()
         try:
             try:
-                result = generate(endpoint, model, task["prompt"])
+                def publish(text):
+                    # A missed snapshot is superseded by the next one or the final answer.
+                    try:
+                        rpc("progress", {"request_id": task["id"], "partial_text": text})
+                    except (OSError, ValueError):
+                        print("Partial response update unavailable.", flush=True)
+
+                result = generate(endpoint, model, task["prompt"], publish)
             except (OSError, ValueError, KeyError, IndexError, TypeError):
                 print("Local inference failed. Check the model server.", flush=True)
                 result = None

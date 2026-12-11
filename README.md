@@ -8,7 +8,7 @@ You need a Supabase project, Python 3.10+, Node.js 18+ for web configuration, an
 
 ### 1. Set up Supabase
 
-In the SQL Editor, run [the migration](supabase/migrations/001_pilot.sql) once in a fresh project. In Authentication → Users, create two confirmed email/password accounts, one for the tester and a separate one for the operator. Disable public signups for the closed pilot. Copy the two user IDs. Replace the placeholders before running:
+In the SQL Editor, run [the migration](supabase/migrations/001_pilot.sql) once in a fresh project. Then run [002_response_progress.sql](supabase/migrations/002_response_progress.sql). Existing pilots only need the second migration, a web redeploy and a worker restart with the updated code. In Authentication → Users, create two confirmed email/password accounts, one for the tester and a separate one for the operator. Disable public signups for the closed pilot. Copy the two user IDs. Replace the placeholders before running:
 
 ```sql
 insert into spareloom.members (id) values ('TESTER_AUTH_UUID');
@@ -68,7 +68,7 @@ Open http://localhost:5173 and sign in with the tester account. For the phone te
 4. Test a second tester account. Its result lookup for the first tester's request must return null. A tester calling the worker claim endpoint must receive an error.
 5. Record GPU, VRAM, model revision, quantization, context, input length and elapsed time for the same prompt across machines. Verify GPU performance on real hardware.
 
-Requests contain a single prompt. Results are polled and returned in full. Login tokens and the visible thread live in tab memory. Reload or sign out clears the screen. Sign in again when a session expires. Queue waiting time is limited to one minute; claimed work has three minutes. Schedule deletion according to the retention period communicated to participants. For example, run the following daily if the pilot adopts a one-day retention window:
+Requests contain a single prompt. The agent reads OpenAI-compatible SSE from the model server, publishes cumulative partial answers at most once per 1.5 seconds, and finalizes the full response. The browser polls the private result and displays elapsed time from submit to first visible text and completion. Ctrl+Enter sends. Enter inserts a newline. The sidebar lists requests in the current tab. New chat clears this view. Login tokens and the visible thread live in tab memory. Reload or sign out clears the screen. Sign in again when a session expires. Queue waiting time is limited to one minute; claimed work has three minutes. Schedule deletion according to the retention period communicated to participants. For example, run the following daily if the pilot adopts a one-day retention window:
 
 ```sql
 delete from spareloom.jobs where created_at < now() - interval '1 day';
@@ -77,7 +77,7 @@ delete from spareloom.jobs where created_at < now() - interval '1 day';
 ## Roadmap
 
 1. Validate the same licensed model on real GPUs and complete the first cellular chat.
-2. Add conversation context, cancellation and private streaming.
+2. Add conversation context and cancellation.
 3. Add a second node, model-version matching, routing and failover.
 4. Exercise metering and operator earnings with test credits.
 5. Run a closed pilot and measure cost per completed task and earnings per available hour.
