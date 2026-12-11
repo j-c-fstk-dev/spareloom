@@ -1,0 +1,61 @@
+name: Linux operator release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - operator/**
+      - .github/workflows/operator-release.yml
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf
+          rustup update stable
+          rustup default stable
+          python3 -m pip install pyinstaller==6.16.0
+      - name: Build desktop and bundle worker
+        run: bash operator/packaging/linux.sh
+      - name: Check package and launch native app
+        run: |
+          set -eu
+          deb=$(ls dist/*.deb)
+          dpkg-deb --info "$deb"
+          sudo apt-get install -y "./$deb" xvfb
+          printf '%s\n' '{"action":"models"}' | /usr/lib/spareloom-operator/spareloom-worker | grep '"state":'
+          set +e
+          xvfb-run -a timeout 8 /usr/lib/spareloom-operator/spareloom-operator
+          code=$?
+          set -e
+          test "$code" = 124
+          cd dist && sha256sum *.deb > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: operator-linux
+          path: dist/
+  publish:
+    needs: package
+    permissions:
+      contents: write
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: operator-linux
+          path: dist
+      - name: Publish versioned pilot installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\([^"]*\)"$/\1/p' operator/Cargo.toml)
+          tag="operator-v$version"
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease \
+            --title "Spareloom Operator $version · Linux pilot" \
+            --notes-file operator/RELEASE.md dist/*.deb dist/SHA256SUMS

@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"><script src="app.js" defer></script><title>Spareloom Operator</title></head><body>
+<header><i aria-hidden="true"></i><strong>Spareloom</strong><span>Operator</span></header>
+<main><section class="node"><small>Local node</small><h1 id="status">Offline</h1><p id="details">Connect your local Ollama model to the pilot.</p></section>
+<form id="settings"><label>Operator email<input id="email" type="email" autocomplete="username" required></label>
+<label>Operator password<input id="password" type="password" autocomplete="current-password" required></label>
+<label for="model">Ollama model</label><div class="row"><select id="model" required></select><button type="button" id="refresh">Refresh</button></div>
+<button id="connect">Go online</button></form><button hidden id="stop">Go offline</button>
+<p id="notice" role="status"></p><section><h2>Recent activity</h2><p id="empty">Completed requests will appear here.</p><ul id="activity"></ul></section></main></body></html>

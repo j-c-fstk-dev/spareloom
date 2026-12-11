@@ -2,3 +2,6 @@
 .env.*
 web/config.json
 __pycache__/
+
+/operator/target/
+/dist/

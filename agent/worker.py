@@ -66,7 +66,7 @@ def check_model(endpoint, model):
         raise SystemExit("MODEL_ID is missing from the local /models response.")
 
 
-def work(session, endpoint, model):
+def work(session, endpoint, model, draining=None, report=None):
     def rpc(name, body=None):
         return post(session[0] + "/rest/v1/rpc/pilot_" + name, body or {}, session[1])
 
@@ -77,18 +77,28 @@ def work(session, endpoint, model):
             except (OSError, ValueError):
                 print("Heartbeat delayed.", flush=True)
 
-    while True:
+    while draining is None or not draining.is_set():
         check_model(endpoint, model)
         task = rpc("claim")
         if not task:
-            time.sleep(3)
+            if draining is None:
+                time.sleep(3)
+            else:
+                draining.wait(3)
             continue
+        if report:
+            report("generating")
+        first = True
         stop = threading.Event()
         pulse = threading.Thread(target=heartbeat, args=(stop,), daemon=True)
         pulse.start()
         try:
             try:
                 def publish(text):
+                    nonlocal first
+                    if first and report:
+                        report("first_text")
+                        first = False
                     # A missed snapshot is superseded by the next one or the final answer.
                     try:
                         rpc("progress", {"request_id": task["id"], "partial_text": text})
@@ -103,6 +113,8 @@ def work(session, endpoint, model):
                 print("Local inference failed. Check the model server.", flush=True)
                 result = None
             rpc("finish", {"request_id": task["id"], "result_text": result})
+            if report:
+                report("completed" if result is not None else "failed")
         finally:
             stop.set()
             pulse.join()

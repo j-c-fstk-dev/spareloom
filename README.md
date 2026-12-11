@@ -82,3 +82,7 @@ delete from spareloom.jobs where created_at < now() - interval '1 day';
 4. Exercise metering and operator earnings with test credits.
 5. Run a closed pilot and measure cost per completed task and earnings per available hour.
 6. Introduce paid credits and reconciled operator payouts after pilot economics and regional payment requirements are validated.
+
+## Linux operator app
+
+Download the amd64 .deb from [GitHub Releases](https://github.com/j-c-fstk-dev/spareloom/releases). The Rust/Tauri desktop app bundles the Python worker and discovers installed local Ollama models. Existing pilots also apply [migration 004](supabase/migrations/004_operator_model.sql) before connecting through the app. Follow the [operator installation and first-run instructions](operator/RELEASE.md). To build, use the dependencies and packaging command in the Linux operator release workflow. Bump the version before publishing a new installer.
