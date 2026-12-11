@@ -1,0 +1,231 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f3f2ea;
+  color: #193c34;
+  font:
+    16px/1.5 "DM Sans",
+    system-ui,
+    sans-serif;
+}
+header {
+  border-bottom: 1px solid #c6cbbd;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px max(5vw, 20px);
+}
+header b {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+  letter-spacing: -1.4px;
+}
+i {
+  display: inline-block;
+  width: 29px;
+  height: 29px;
+  background:
+    repeating-linear-gradient(55deg, transparent 0 3px, #31594e 3px 5px),
+    repeating-linear-gradient(-55deg, transparent 0 3px, #91ac73 3px 5px);
+  border-radius: 25%;
+}
+header span,
+small,
+dt {
+  font-size: 0.83rem;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(206px, 260px) minmax(0, 1fr);
+  gap: 32px;
+  max-width: 1260px;
+  margin: 40px auto;
+  padding: 0 5vw;
+}
+aside,
+article {
+  min-width: 0;
+}
+aside {
+  padding: 15px 0;
+}
+h2 {
+  font-size: 1rem;
+  margin: 0 0 12px;
+}
+aside p,
+dd {
+  font-size: 0.91rem;
+}
+dt,
+.title p,
+#empty p,
+.actions small {
+  color: #52625b;
+}
+dd {
+  margin: 3px 0 15px;
+  overflow-wrap: anywhere;
+}
+.node {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.node span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #89958d;
+}
+.node .online {
+  background: #278055;
+}
+section {
+  border-top: 1px solid #c6cbbd;
+  padding-top: 18px;
+}
+label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+input,
+textarea {
+  font: inherit;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #aab5a6;
+  border-radius: 6px;
+  background: #fffef8;
+  color: inherit;
+}
+input {
+  margin: 4px 0 10px;
+}
+button {
+  border: 0;
+  padding: 10px 16px;
+  border-radius: 6px;
+  background: #1e483a;
+  color: white;
+  font: 600 0.88rem system-ui;
+  cursor: pointer;
+}
+button:disabled {
+  background: #dde2d7;
+  color: #596558;
+  cursor: default;
+}
+article {
+  border: 1px solid #c7cebf;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fffef8;
+  display: flex;
+  flex-direction: column;
+}
+.title {
+  background: #183c35;
+  color: #faf7e7;
+  padding: 22px 26px;
+}
+.title small {
+  color: #c8dfac;
+}
+.title h1 {
+  font:
+    normal clamp(32px, 4vw, 48px)/1.14 Georgia,
+    serif;
+  margin: 8px 0;
+}
+.title p {
+  color: #e0e6db;
+  margin: 0;
+}
+#thread {
+  padding: 22px;
+  min-height: 250px;
+  max-height: 52vh;
+  overflow: auto;
+  flex: 1;
+}
+#empty {
+  text-align: center;
+  padding: 38px 0;
+}
+#empty i {
+  width: 42px;
+  height: 42px;
+}
+#empty p {
+  margin: 0;
+}
+.entry {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0 0 16px;
+}
+.entry b {
+  display: block;
+  font-size: 0.8rem;
+  color: #57715a;
+}
+#composer {
+  padding: 18px;
+  border-top: 1px solid #dce1d6;
+}
+textarea {
+  resize: vertical;
+  margin-top: 5px;
+}
+.actions {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+}
+.actions button {
+  flex: none;
+}
+#notice {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  main {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin: 14px auto;
+  }
+  aside {
+    padding: 0;
+  }
+  dl {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  dd {
+    margin: 0 6px 0 0;
+  }
+  #login {
+    max-width: 400px;
+  }
+  #thread {
+    min-height: 145px;
+  }
+  #empty {
+    padding: 10px;
+  }
+  .actions {
+    align-items: flex-start;
+  }
+  header span {
+    font-size: 0.7rem;
+  }
+}

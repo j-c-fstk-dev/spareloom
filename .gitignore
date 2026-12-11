@@ -1,0 +1,4 @@
+.env
+.env.*
+web/config.json
+__pycache__/
