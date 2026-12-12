@@ -4,7 +4,7 @@ Share local Ollama inference with invited testers. The browser and operator comm
 
 ## Join the closed pilot
 
-**Tester:** ask the organizer for an account, request access on [the landing page](https://spareloom.netlify.app) (or ask the organizer), then sign in at [the chat](https://spareloom.netlify.app/chat.html), select a model and send a public or fictional prompt. The model menu shows matching online capacity. Operators serving that model can read the prompt and recent context. New chat starts a separate thread; reloading clears the visible chats. Expand Response details for usage and latency. Open Test credits in the sidebar for the balance and latest receipts.
+**Tester:** ask the organizer for an account, request access on [the landing page](https://spareloom.netlify.app) (or ask the organizer), then sign in there with "I have an account" or directly in [the chat](https://spareloom.netlify.app/chat.html), select a model and send a public or fictional prompt. The model menu shows matching online capacity. Operators serving that model can read the prompt and recent context. New chat starts a separate thread. Recent chats are listed in the sidebar after sign-in and are deleted, with their prompts and answers, 7 days after their last use (a new message or opening the chat). Expand Response details for usage and latency. Open Test credits in the sidebar for the balance and latest receipts.
 
 **Operator:** request operator access on the landing page or ask for an invitation, start Ollama with at least one local chat model and install the Linux amd64 .deb from [Releases](https://github.com/j-c-fstk-dev/spareloom/releases/tag/operator-v0.2.0). Follow the [desktop setup](operator/RELEASE.md). One process serves one model and one request at a time. Different operators can serve different models. For failover tests, run the same model artifact on at least two separate installations.
 
@@ -61,5 +61,7 @@ Cancellation atomically invalidates the lease; the worker checks during streamin
 3. Interrupt a worker before it publishes text. Watch the surviving node take the retry. Repeat after first text and check for a partial response and zero charge.
 4. Cancel a long request. Confirm the local worker returns to Ready and that the next request succeeds. Compare the tester's balance with the operator's earnings.
 5. Check the two-node test over separate home connections, including reconnect, Ollama startup latency and weak hardware. Share the app version, model name/digest prefix, request time and observed state with the organizer when reporting problems.
+
+Run [migration 008](supabase/migrations/008_chat_history.sql) for chat history. Expired chats are purged whenever someone lists chats or sends a message, so no scheduler is needed; jobs sent by older clients without a chat are purged 7 days after creation. Receipts are kept.
 
 Administrators can inspect spareloom.nodes, spareloom.jobs and spareloom.receipts with the SQL Editor. Keep the private schema out of the Data API's exposed schemas. Communicate your retention period. When pruning old jobs, filter to terminal rows; the separate receipts table preserves financial simulation totals.

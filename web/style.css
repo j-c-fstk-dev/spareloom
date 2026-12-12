@@ -279,3 +279,6 @@ nav button[aria-current] { background: #303330; color: #f2f8f3; }
 .operator-link { display: block; color: #b8cdbd; font-size: .82rem; margin-top: 4px; }
 .join-link { font-size: .8rem; color: #b1b1ac; margin: 8px 0 0; }
 .join-link a { color: #b8cdbd; }
+
+#history-note { font-size: .72rem; color: #8f918c; margin: 10px 4px 0; }
+.loading { color: #b1b1ac; font-size: .85rem; }

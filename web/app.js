@@ -142,21 +142,88 @@ function selectChat(chat) {
   if (chat) {
     chat.panel.hidden = false;
     chat.link.setAttribute("aria-current", "page");
+    if (!chat.loaded) loadChat(chat);
   }
   if (compact.matches) sidebar(false);
   el("thread").scrollTop = el("thread").scrollHeight;
 }
-function createChat(title) {
+const chats = new Map();
+function addChat({ id = crypto.randomUUID(), title, loaded = true, expires = null }, atTop = true) {
   const panel = document.createElement("section");
   const link = document.createElement("button");
   link.textContent = title;
-  link.title = title;
+  link.title = expires
+    ? `${title}\nDeleted ${new Date(expires).toLocaleDateString()} if not used again`
+    : title;
   link.disabled = busy;
-  const chat = {panel, link, previousId: null, draft: el("prompt").value};
+  panel.hidden = true;
+  const chat = {id, panel, link, previousId: null, draft: "", loaded};
   link.onclick = () => selectChat(chat);
   el("entries").append(panel);
-  el("recents").prepend(link);
+  if (atTop) el("recents").prepend(link); else el("recents").append(link);
+  chats.set(id, chat);
+  return chat;
+}
+function createChat(title) {
+  const chat = addChat({ title });
+  chat.draft = el("prompt").value;
   selectChat(chat);
+}
+function clearChats() {
+  selectChat(null);
+  el("entries").querySelectorAll("section").forEach(panel => panel.remove());
+  el("recents").replaceChildren();
+  chats.clear();
+}
+async function loadHistory() {
+  try {
+    const rows = await rpc("chats");
+    for (const row of rows || []) {
+      if (!chats.has(row.id)) addChat({ id: row.id, title: row.title, loaded: false, expires: row.expires_at }, false);
+    }
+    el("history-note").hidden = false;
+  } catch {
+    el("notice").textContent = "Could not load your chat history.";
+  }
+}
+async function loadChat(chat) {
+  chat.panel.querySelectorAll(".loading").forEach(old => old.remove());
+  const note = document.createElement("p");
+  note.className = "loading";
+  note.textContent = "Loading chat…";
+  chat.panel.append(note);
+  try {
+    const turns = await rpc("chat", { chat: chat.id });
+    note.remove();
+    if (!turns) {
+      note.className = "loading";
+      note.textContent = "This chat is no longer available.";
+      chat.panel.append(note);
+      return;
+    }
+    for (const row of turns) {
+      const turn = document.createElement("article");
+      turn.className = "turn";
+      chat.panel.append(turn);
+      entry(turn, "You", row.prompt);
+      const message = entry(turn, "Spareloom", row.answer || "");
+      const info = document.createElement("small");
+      if (row.state === "completed") {
+        info.textContent = `${(row.model || "").split("@")[0]} · ${row.charge ?? 0} test credits · ${new Date(row.time).toLocaleString()}`;
+        chat.previousId = row.id;
+      } else {
+        info.className = "problem";
+        info.textContent = row.reason === "cancelled" ? "Stopped."
+          : row.state === "queued" || row.state === "running" ? "Still in progress when this chat was opened."
+          : row.answer ? "Partial response." : "No response.";
+      }
+      message.after(info);
+    }
+    chat.loaded = true;
+    el("thread").scrollTop = el("thread").scrollHeight;
+  } catch {
+    note.textContent = "Could not load this chat. Select it again to retry.";
+  }
 }
 function entry(turn, author, text) {
   const item = document.createElement("div");
@@ -197,6 +264,27 @@ el("signin").onclick = () => {
   sidebar(true);
   el("login").elements.email.focus();
 };
+async function signedIn(session) {
+  if (accountId && accountId !== session.user.id) clearChats();
+  accountId = session.user.id;
+  token = session.access_token;
+  refreshWallet();
+  el("notice").textContent = "";
+  controls();
+  const access = await rpc("access").catch(() => null);
+  if (access && !access.tester) {
+    el("notice").textContent = access.request === "pending"
+      ? "Your access request is pending approval. You can sign in again once the organizer approves it."
+      : access.request === "declined"
+        ? "Your access request was not approved for this pilot."
+        : access.operator
+          ? "This account is an operator only. Use Spareloom Operator to serve models."
+          : "This account needs a tester invitation.";
+  } else {
+    if (compact.matches) sidebar(false);
+    loadHistory();
+  }
+}
 el("login").onsubmit = async (event) => {
   event.preventDefault();
   if (!config) return;
@@ -207,27 +295,8 @@ el("login").onsubmit = async (event) => {
       Object.fromEntries(new FormData(form)),
       null,
     );
-    if (accountId && accountId !== session.user.id) {
-      selectChat(null);
-      el("entries").querySelectorAll("section").forEach(panel => panel.remove());
-      el("recents").replaceChildren();
-    }
-    accountId = session.user.id;
-    token = session.access_token;
-    refreshWallet();
     form.reset();
-    el("notice").textContent = "";
-    controls();
-    const access = await rpc("access").catch(() => null);
-    if (access && !access.tester) {
-      el("notice").textContent = access.request === "pending"
-        ? "Your access request is pending approval. You can sign in again once the organizer approves it."
-        : access.request === "declined"
-          ? "Your access request was not approved for this pilot."
-          : access.operator
-            ? "This account is an operator only. Use Spareloom Operator to serve models."
-            : "This account needs a tester invitation.";
-    } else if (compact.matches) sidebar(false);
+    await signedIn(session);
   } catch (err) {
     el("notice").textContent = err.message;
   }
@@ -244,6 +313,7 @@ el("composer").onsubmit = async (event) => {
   const start = performance.now();
   if (!activeChat) createChat(prompt);
   const chat = activeChat;
+  el("recents").prepend(chat.link);
   const turn = document.createElement("article");
   turn.className = "turn";
   activeChat.panel.append(turn);
@@ -258,7 +328,7 @@ el("composer").onsubmit = async (event) => {
   try {
     try {
       await retryRequest(
-        () => rpc("submit", { request_id: id, message: prompt, previous_id: chat.previousId, model }),
+        () => rpc("send", { request_id: id, message: prompt, previous_id: chat.previousId, model, chat: chat.id }),
         Date.now() + 60000,
         info,
       );
@@ -347,6 +417,15 @@ if (/access_token|type=signup/.test(location.hash)) {
 try {
   const res = await fetch("./config.json");
   config = await res.json();
+  // A sign-in from the landing page hands over its session once, for this tab only.
+  let handoff = null;
+  try {
+    handoff = JSON.parse(sessionStorage.getItem("spareloom-session"));
+    sessionStorage.removeItem("spareloom-session");
+  } catch {}
+  if (handoff?.access_token && handoff.user?.id && handoff.expires_at * 1000 > Date.now() + 60000) {
+    signedIn(handoff);
+  }
   await status();
   setInterval(status, 8000);
 } catch {

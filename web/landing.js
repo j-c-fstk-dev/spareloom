@@ -18,6 +18,14 @@ const text = {
     rate: "Too many attempts. Wait a few minutes and try again.",
     failed: "Could not send the request. Try again later.",
     setup: "Sign-up is not configured on this site yet.",
+    loginFields: "Enter your email and password.",
+    signingIn: "Signing in…",
+    badLogin: "Wrong email or password.",
+    unconfirmed: "Confirm your email first — check your inbox for the link.",
+    loginPending: "Signed in, but your request is still pending approval. Try again once the organizer approves it.",
+    loginDeclined: "Your access request was not approved for this pilot.",
+    operatorOnly: "This is an operator account. Sign in with it in the Spareloom Operator desktop app.",
+    noAccess: "This account has no pilot access yet. Request access or ask the organizer.",
   },
   pt: {
     title: "Spareloom · Inferência local compartilhada (piloto)",
@@ -37,6 +45,14 @@ const text = {
     rate: "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
     failed: "Não foi possível enviar o pedido. Tente mais tarde.",
     setup: "O cadastro ainda não está configurado neste site.",
+    loginFields: "Informe seu e-mail e senha.",
+    signingIn: "Entrando…",
+    badLogin: "E-mail ou senha incorretos.",
+    unconfirmed: "Confirme seu e-mail primeiro — procure o link na sua caixa de entrada.",
+    loginPending: "Login feito, mas seu pedido ainda aguarda aprovação. Tente de novo quando o organizador aprovar.",
+    loginDeclined: "Seu pedido de acesso não foi aprovado para este piloto.",
+    operatorOnly: "Esta é uma conta de operador. Entre com ela no app Spareloom Operator.",
+    noAccess: "Esta conta ainda não tem acesso ao piloto. Peça acesso ou fale com o organizador.",
   },
 };
 let config, network;
@@ -58,35 +74,57 @@ const query = new URLSearchParams(location.search).get("lang");
 setLang(query === "pt" || query === "pt-BR" ? "pt-BR" : query === "en" ? "en"
   : saved || (navigator.language?.toLowerCase().startsWith("pt") ? "pt-BR" : "en"));
 
-// Guide tabs
-const tabs = [...document.querySelectorAll('[role="tab"]')];
-function selectTab(tab) {
-  for (const other of tabs) {
-    const on = other === tab;
-    other.setAttribute("aria-selected", String(on));
-    other.tabIndex = on ? 0 : -1;
-    el(other.getAttribute("aria-controls")).hidden = !on;
-  }
-}
-tabs.forEach((tab, i) => {
-  tab.onclick = () => selectTab(tab);
-  tab.onkeydown = (e) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (!step) return;
-    const next = tabs[(i + step + tabs.length) % tabs.length];
-    selectTab(next);
-    next.focus();
+// Tab groups (guide and account forms)
+function tabGroup(list) {
+  const tabs = [...list.querySelectorAll('[role="tab"]')];
+  const select = (tab) => {
+    for (const other of tabs) {
+      const on = other === tab;
+      other.setAttribute("aria-selected", String(on));
+      other.tabIndex = on ? 0 : -1;
+      el(other.getAttribute("aria-controls")).hidden = !on;
+    }
   };
-});
-selectTab(tabs[0]);
+  tabs.forEach((tab, i) => {
+    tab.onclick = () => select(tab);
+    tab.onkeydown = (e) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step) return;
+      const next = tabs[(i + step + tabs.length) % tabs.length];
+      select(next);
+      next.focus();
+    };
+  });
+  select(tabs.find(tab => tab.getAttribute("aria-selected") === "true") || tabs[0]);
+  return select;
+}
+const lists = document.querySelectorAll('[role="tablist"]');
+const selectGuide = tabGroup(lists[0]);
+const selectAuth = tabGroup(lists[1]);
+const selectTab = (tab) => (tab.closest(".auth") ? selectAuth : selectGuide)(tab);
+function openLogin() {
+  if (location.hash !== "#login") return;
+  selectAuth(el("tab-login"));
+  el("join").scrollIntoView();
+  el("login").elements.email.focus({ preventScroll: true });
+}
+addEventListener("hashchange", openLogin);
+for (const link of document.querySelectorAll('a[href="#login"]')) {
+  link.onclick = (event) => {
+    event.preventDefault();
+    history.replaceState(null, "", "#login");
+    openLogin();
+  };
+}
+openLogin();
 
 // Signup form
 const form = el("signup");
-const status = el("signup-status");
-function say(message, problem = false) {
-  status.textContent = message;
-  status.classList.toggle("problem", problem);
+function report(node, message, problem = false) {
+  node.textContent = message;
+  node.classList.toggle("problem", problem);
 }
+const say = (message, problem) => report(el("signup-status"), message, problem);
 form.addEventListener("change", () => {
   const role = form.elements.role.value;
   el("hardware-field").hidden = role === "tester";
@@ -139,6 +177,55 @@ form.onsubmit = async (event) => {
     say(data.access_token ? t().pending : t().confirm);
   } catch {
     say(t().failed, true);
+  } finally {
+    button.disabled = false;
+  }
+};
+
+// Sign in: check access, then hand the session to the chat for this tab only.
+el("login").onsubmit = async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const tell = (message, problem = true) => report(el("login-status"), message, problem);
+  const { email = "", password = "" } = Object.fromEntries(new FormData(form));
+  if (!email.trim() || !password) return tell(t().loginFields);
+  if (!config) return tell(t().setup);
+  const button = el("login-button");
+  button.disabled = true;
+  tell(t().signingIn, false);
+  const call = (path, body, token) => fetch(config.url + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: config.key,
+      ...(token && { Authorization: "Bearer " + token }) },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15000),
+  });
+  try {
+    const res = await call("/auth/v1/token?grant_type=password", { email: email.trim(), password });
+    const session = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const code = String(session.error_code || session.code || "") + (session.msg || session.error_description || "");
+      if (res.status === 429 || /rate/i.test(code)) return tell(t().rate);
+      if (/not.confirmed/i.test(code)) return tell(t().unconfirmed);
+      if (res.status === 400) return tell(t().badLogin);
+      return tell(t().failed);
+    }
+    const accessRes = await call("/rest/v1/rpc/net_access", {}, session.access_token);
+    const access = accessRes.ok ? await accessRes.json() : null;
+    if (access && !access.tester) {
+      return tell(access.request === "pending" ? t().loginPending
+        : access.request === "declined" ? t().loginDeclined
+        : access.operator ? t().operatorOnly : t().noAccess);
+    }
+    sessionStorage.setItem("spareloom-session", JSON.stringify({
+      access_token: session.access_token,
+      expires_at: session.expires_at || Math.floor(Date.now() / 1000) + (session.expires_in || 3600),
+      user: { id: session.user.id },
+    }));
+    form.reset();
+    location.href = "chat.html";
+  } catch {
+    tell(t().failed);
   } finally {
     button.disabled = false;
   }

@@ -47,7 +47,7 @@
           </p>
           <div class="cta">
             <a class="btn primary" href="#join"><span data-l="en">Request access</span><span data-l="pt">Pedir acesso</span></a>
-            <a class="btn" href="chat.html"><span data-l="en">I already have an account</span><span data-l="pt">Já tenho conta</span></a>
+            <a class="btn" href="#login"><span data-l="en">I already have an account</span><span data-l="pt">Já tenho conta</span></a>
           </div>
           <p class="live" aria-live="polite"><i id="lamp"></i><span id="live">…</span></p>
         </div>
@@ -90,7 +90,7 @@
 
       <section id="guide">
         <h2><span data-l="en">Quick guide</span><span data-l="pt">Guia rápido</span></h2>
-        <div class="tabs" role="tablist">
+        <div class="tabs" role="tablist" aria-label="Guide">
           <button type="button" role="tab" id="tab-tester" aria-controls="panel-tester" aria-selected="true"><span data-l="en">I want to chat</span><span data-l="pt">Quero conversar</span></button>
           <button type="button" role="tab" id="tab-operator" aria-controls="panel-operator" aria-selected="false"><span data-l="en">I want to operate a node</span><span data-l="pt">Quero operar um nó</span></button>
         </div>
@@ -104,7 +104,7 @@
             <li><span data-l="en"><b>Write and send</b> — <kbd>Ctrl</kbd> + <kbd>Enter</kbd> or the ↑ button. Use <i>Stop generating</i> to cancel.</span><span data-l="pt"><b>Escreva e envie</b> — <kbd>Ctrl</kbd> + <kbd>Enter</kbd> ou o botão ↑. Use <i>Stop generating</i> para cancelar.</span></li>
           </ol>
           <ul class="tips">
-            <li><span data-l="en"><b>New chat</b> starts a separate thread. Reloading the page clears visible chats.</span><span data-l="pt"><b>New chat</b> abre uma conversa separada. Recarregar a página apaga os chats visíveis.</span></li>
+            <li><span data-l="en"><b>New chat</b> starts a separate thread. Your chats stay in the sidebar and are deleted 7 days after you last use them.</span><span data-l="pt"><b>New chat</b> abre uma conversa separada. Seus chats ficam na barra lateral e são apagados 7 dias depois do último uso.</span></li>
             <li><span data-l="en"><b>Response details</b> under each answer show timing, tokens and the credits charged.</span><span data-l="pt"><b>Response details</b> abaixo de cada resposta mostra tempo, tokens e créditos cobrados.</span></li>
             <li><span data-l="en"><b>Test credits</b> in the sidebar show your balance and latest receipts.</span><span data-l="pt"><b>Test credits</b> na barra lateral mostra seu saldo e últimos recibos.</span></li>
             <li class="warn"><span data-l="en">Use only public or fictional content: operators serving the model can read your messages.</span><span data-l="pt">Use apenas conteúdo público ou fictício: operadores que servem o modelo podem ler suas mensagens.</span></li>
@@ -143,11 +143,25 @@ ollama pull llama3.2</code></pre></li>
 
       <section id="join">
         <div class="join-copy">
-          <h2><span data-l="en">Request access</span><span data-l="pt">Pedir acesso</span></h2>
-          <p><span data-l="en">Create your account here. It stays pending until the organizer approves it — you'll then sign in with the same email and password.</span><span data-l="pt">Crie sua conta aqui. Ela fica pendente até o organizador aprovar — depois é só entrar com o mesmo e-mail e senha.</span></p>
+          <h2><span data-l="en">Request access or sign in</span><span data-l="pt">Peça acesso ou entre</span></h2>
+          <p><span data-l="en">New here? Create your account. It stays pending until the organizer approves it — you'll then sign in with the same email and password.</span><span data-l="pt">Primeira vez? Crie sua conta. Ela fica pendente até o organizador aprovar — depois é só entrar com o mesmo e-mail e senha.</span></p>
           <p class="fine"><span data-l="en">Spots are limited while we test. Operators with a GPU and a stable connection help the most.</span><span data-l="pt">As vagas são limitadas durante os testes. Operadores com GPU e conexão estável ajudam mais.</span></p>
+          <p><span data-l="en">Already approved? Use <b>I have an account</b> to go straight to the chat.</span><span data-l="pt">Já foi aprovado? Use <b>Já tenho conta</b> para ir direto ao chat.</span></p>
         </div>
-        <form id="signup" novalidate>
+        <div class="auth">
+        <div class="tabs" role="tablist" aria-label="Account">
+          <button type="button" role="tab" id="tab-signup" aria-controls="signup" aria-selected="true"><span data-l="en">Request access</span><span data-l="pt">Pedir acesso</span></button>
+          <button type="button" role="tab" id="tab-login" aria-controls="login" aria-selected="false"><span data-l="en">I have an account</span><span data-l="pt">Já tenho conta</span></button>
+        </div>
+        <form id="login" role="tabpanel" aria-labelledby="tab-login" novalidate hidden>
+          <label>E-mail
+            <input name="email" type="email" autocomplete="username" required /></label>
+          <label><span data-l="en">Password</span><span data-l="pt">Senha</span>
+            <input name="password" type="password" autocomplete="current-password" required /></label>
+          <button class="btn primary" id="login-button"><span data-l="en">Sign in and open the chat</span><span data-l="pt">Entrar e abrir o chat</span></button>
+          <p id="login-status" class="form-status" role="status"></p>
+        </form>
+        <form id="signup" role="tabpanel" aria-labelledby="tab-signup" novalidate>
           <label><span data-l="en">Name</span><span data-l="pt">Nome</span>
             <input name="name" autocomplete="name" maxlength="80" required /></label>
           <label>E-mail
@@ -168,8 +182,9 @@ ollama pull llama3.2</code></pre></li>
             <span data-l="en">I understand this is a test: service may fail, data may be deleted, and operators can read prompts.</span>
             <span data-l="pt">Entendo que é um teste: o serviço pode falhar, dados podem ser apagados e operadores podem ler os prompts.</span></label>
           <button class="btn primary" id="signup-button"><span data-l="en">Send request</span><span data-l="pt">Enviar pedido</span></button>
-          <p id="signup-status" role="status"></p>
+          <p id="signup-status" class="form-status" role="status"></p>
         </form>
+        </div>
       </section>
 
       <section id="faq" class="band">
