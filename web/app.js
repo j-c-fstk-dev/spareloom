@@ -197,6 +197,28 @@ el("signin").onclick = () => {
   sidebar(true);
   el("login").elements.email.focus();
 };
+async function signedIn(session) {
+  if (accountId && accountId !== session.user.id) {
+    selectChat(null);
+    el("entries").querySelectorAll("section").forEach(panel => panel.remove());
+    el("recents").replaceChildren();
+  }
+  accountId = session.user.id;
+  token = session.access_token;
+  refreshWallet();
+  el("notice").textContent = "";
+  controls();
+  const access = await rpc("access").catch(() => null);
+  if (access && !access.tester) {
+    el("notice").textContent = access.request === "pending"
+      ? "Your access request is pending approval. You can sign in again once the organizer approves it."
+      : access.request === "declined"
+        ? "Your access request was not approved for this pilot."
+        : access.operator
+          ? "This account is an operator only. Use Spareloom Operator to serve models."
+          : "This account needs a tester invitation.";
+  } else if (compact.matches) sidebar(false);
+}
 el("login").onsubmit = async (event) => {
   event.preventDefault();
   if (!config) return;
@@ -207,27 +229,8 @@ el("login").onsubmit = async (event) => {
       Object.fromEntries(new FormData(form)),
       null,
     );
-    if (accountId && accountId !== session.user.id) {
-      selectChat(null);
-      el("entries").querySelectorAll("section").forEach(panel => panel.remove());
-      el("recents").replaceChildren();
-    }
-    accountId = session.user.id;
-    token = session.access_token;
-    refreshWallet();
     form.reset();
-    el("notice").textContent = "";
-    controls();
-    const access = await rpc("access").catch(() => null);
-    if (access && !access.tester) {
-      el("notice").textContent = access.request === "pending"
-        ? "Your access request is pending approval. You can sign in again once the organizer approves it."
-        : access.request === "declined"
-          ? "Your access request was not approved for this pilot."
-          : access.operator
-            ? "This account is an operator only. Use Spareloom Operator to serve models."
-            : "This account needs a tester invitation.";
-    } else if (compact.matches) sidebar(false);
+    await signedIn(session);
   } catch (err) {
     el("notice").textContent = err.message;
   }
@@ -347,6 +350,15 @@ if (/access_token|type=signup/.test(location.hash)) {
 try {
   const res = await fetch("./config.json");
   config = await res.json();
+  // A sign-in from the landing page hands over its session once, for this tab only.
+  let handoff = null;
+  try {
+    handoff = JSON.parse(sessionStorage.getItem("spareloom-session"));
+    sessionStorage.removeItem("spareloom-session");
+  } catch {}
+  if (handoff?.access_token && handoff.user?.id && handoff.expires_at * 1000 > Date.now() + 60000) {
+    signedIn(handoff);
+  }
   await status();
   setInterval(status, 8000);
 } catch {

@@ -115,21 +115,22 @@ main > section { padding: 76px max(20px, calc((100% - 1120px) / 2)); }
 .fine { color: var(--muted); font-size: .88rem; }
 
 #join { display: grid; grid-template-columns: 1fr 1.1fr; gap: 56px; align-items: start; }
-#signup { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 26px; display: grid; gap: 14px; }
-#signup label { display: grid; gap: 4px; font-size: .88rem; color: #d2d2cd; }
-#signup input:not([type=radio]):not([type=checkbox]), #signup textarea {
+#signup, #login { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 26px; display: grid; gap: 14px; }
+#signup label, #login label { display: grid; gap: 4px; font-size: .88rem; color: #d2d2cd; }
+#signup input:not([type=radio]):not([type=checkbox]), #signup textarea, #login input {
   font: inherit; color: inherit; width: 100%; background: #202120; border: 1px solid #454642; border-radius: 9px; padding: 9px 10px;
 }
 #signup textarea { resize: vertical; }
+.auth .tabs { margin-bottom: 14px; }
 fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
 legend { font-size: .88rem; color: #d2d2cd; margin-bottom: 6px; padding: 0; width: 100%; }
 #signup .choice { display: flex; align-items: center; gap: 8px; }
 #signup .agree { align-items: flex-start; font-size: .84rem; color: var(--muted); }
 #signup .agree input { margin-top: 4px; }
 input[type=radio], input[type=checkbox] { accent-color: var(--sage); }
-#signup-status:empty { display: none; }
-#signup-status { margin: 0; font-size: .9rem; border-left: 2px solid var(--green); padding-left: 10px; }
-#signup-status.problem { border-color: #ac8652; color: #efca90; }
+.form-status:empty { display: none; }
+.form-status { margin: 0; font-size: .9rem; border-left: 2px solid var(--green); padding-left: 10px; }
+.form-status.problem { border-color: #ac8652; color: #efca90; }
 
 #faq details { border-bottom: 1px solid var(--line); padding: 14px 0; max-width: 820px; }
 #faq summary { cursor: pointer; font-weight: 550; }
