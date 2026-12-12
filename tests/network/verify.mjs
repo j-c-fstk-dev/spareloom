@@ -93,5 +93,45 @@ try {
   assert.deepEqual(await rpc(s2,'access'),{tester:false,operator:false,request:null});
   await assert.rejects(admin("select spareloom.approve('nobody@example.com')"));
   console.log('PASS: access requests.');
+  // Chat history: grouping, isolation, 7-day expiry after last use, manual delete.
+  async function serve(text) {
+    for (const [id,dev] of [[a,A],[b,B]]) {
+      const job=await rpc(id,'claim',...dev);
+      if (job) { await rpc(id,'finish',...dev,job.id,job.ticket,text,10,5); return job; }
+    }
+    throw Error('No node claimed the job.');
+  }
+  const chat1=randomUUID(), m1=randomUUID(), m2=randomUUID();
+  await rpc(s1,'send',m1,'First question',null,key,chat1);
+  assert.equal(await rpc(s1,'send',m1,'First question',null,key,chat1),m1);
+  await serve('First answer');
+  await assert.rejects(rpc(s1,'send',randomUUID(),'Wrong chat',m1,key,randomUUID()));
+  await assert.rejects(rpc(u,'send',randomUUID(),'Intruder',null,key,chat1));
+  await rpc(s1,'send',m2,'Second question',m1,key,chat1);
+  const second=await serve('Second answer');
+  assert.equal(second.messages.length,3);
+  const list=await rpc(s1,'chats');
+  assert.equal(list.length,1); assert.equal(list[0].title,'First question');
+  const turns=await rpc(s1,'chat',chat1);
+  assert.deepEqual(turns.map(x=>[x.prompt,x.answer,x.state]),[['First question','First answer','completed'],['Second question','Second answer','completed']]);
+  assert.equal(turns[0].charge,1);
+  assert.equal(await rpc(u,'chat',chat1),null);
+  assert.equal((await rpc(u,'chats')).length,0);
+  await pool.query("update spareloom.chats set touched_at=now()-interval '6 days' where id=$1",[chat1]);
+  await rpc(s1,'chat',chat1);
+  await rpc(s1,'chats');
+  assert.equal((await rpc(s1,'chats')).length,1);
+  await pool.query("update spareloom.chats set touched_at=now()-interval '8 days' where id=$1",[chat1]);
+  assert.equal((await rpc(s1,'chats')).length,0);
+  assert.equal((await admin(`select count(*)::int as n from spareloom.jobs where id in ('${m1}','${m2}')`)).rows[0].n,0);
+  assert.equal((await admin(`select count(*)::int as n from spareloom.receipts where request_id in ('${m1}','${m2}')`)).rows[0].n,2);
+  const chat2=randomUUID(), m3=randomUUID();
+  await rpc(s1,'send',m3,'Forget me',null,key,chat2);
+  await assert.rejects(rpc(s1,'forget',chat2));
+  await serve('ok');
+  assert.equal(await rpc(u,'forget',chat2),false);
+  assert.equal(await rpc(s1,'forget',chat2),true);
+  assert.equal((await rpc(s1,'chats')).length,0);
+  console.log('PASS: chat history and 7-day retention.');
   console.log('PASS: concurrent routing, digest isolation, account boundaries, failover, stale attempts, partial recovery, cancel, context and credit settlement.');
 } finally { await pool.end(); }
