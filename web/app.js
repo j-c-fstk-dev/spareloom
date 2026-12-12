@@ -1,3 +1,4 @@
+import { redact, restore, emptyMap, summary } from "./redact.js";
 const el = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let config,
@@ -6,6 +7,18 @@ let config,
   busy = false;
 let activeChat, accountId, currentRequest, catalog = [];
 let stopping = false, preferredModel = "";
+// Placeholder → real value, per chat. Kept only in this browser.
+let vault = {};
+const vaultKey = () => "spareloom-private:" + accountId;
+function loadVault() {
+  try { vault = JSON.parse(localStorage.getItem(vaultKey())) || {}; } catch { vault = {}; }
+}
+function saveVault() {
+  try { localStorage.setItem(vaultKey(), JSON.stringify(vault)); } catch {}
+}
+const chatMap = (chat) => (vault[chat.id] ||= emptyMap());
+let hiding = true;
+try { hiding = localStorage.getItem("spareloom-redact") !== "off"; } catch {}
 function controls() {
   el("credits").hidden = !token;
   el("cancel").hidden = !busy || !currentRequest;
@@ -179,8 +192,12 @@ async function loadHistory() {
   try {
     const rows = await rpc("chats");
     for (const row of rows || []) {
-      if (!chats.has(row.id)) addChat({ id: row.id, title: row.title, loaded: false, expires: row.expires_at }, false);
+      const title = restore(row.title, vault[row.id]);
+      if (!chats.has(row.id)) addChat({ id: row.id, title, loaded: false, expires: row.expires_at }, false);
     }
+    // Forget hidden values of chats the server has already deleted.
+    for (const id of Object.keys(vault)) if (!chats.has(id)) delete vault[id];
+    saveVault();
     el("history-note").hidden = false;
   } catch {
     el("notice").textContent = "Could not load your chat history.";
@@ -205,8 +222,8 @@ async function loadChat(chat) {
       const turn = document.createElement("article");
       turn.className = "turn";
       chat.panel.append(turn);
-      entry(turn, "You", row.prompt);
-      const message = entry(turn, "Spareloom", row.answer || "");
+      entry(turn, "You", restore(row.prompt, vault[chat.id]));
+      const message = entry(turn, "Spareloom", restore(row.answer || "", vault[chat.id]));
       const info = document.createElement("small");
       if (row.state === "completed") {
         info.textContent = `${(row.model || "").split("@")[0]} · ${row.charge ?? 0} test credits · ${new Date(row.time).toLocaleString()}`;
@@ -254,6 +271,11 @@ el("new").onclick = () => {
   selectChat(null);
   el("prompt").focus();
 };
+el("hide").checked = hiding;
+el("hide").onchange = () => {
+  hiding = el("hide").checked;
+  try { localStorage.setItem("spareloom-redact", hiding ? "on" : "off"); } catch {}
+};
 el("prompt").addEventListener("keydown", (event) => {
   if (event.key === "Enter" && event.ctrlKey && !event.isComposing) {
     event.preventDefault();
@@ -267,6 +289,7 @@ el("signin").onclick = () => {
 async function signedIn(session) {
   if (accountId && accountId !== session.user.id) clearChats();
   accountId = session.user.id;
+  loadVault();
   token = session.access_token;
   refreshWallet();
   el("notice").textContent = "";
@@ -311,24 +334,39 @@ el("composer").onsubmit = async (event) => {
   controls();
   const id = crypto.randomUUID();
   const start = performance.now();
-  if (!activeChat) createChat(prompt);
+  const visible = hiding ? prompt.replace(/\[\[([\s\S]+?)\]\]/g, "$1") : prompt;
+  if (!activeChat) createChat(visible);
   const chat = activeChat;
   el("recents").prepend(chat.link);
   const turn = document.createElement("article");
   turn.className = "turn";
   activeChat.panel.append(turn);
-  entry(turn, "You", prompt);
+  const you = entry(turn, "You", visible);
+  let outgoing = prompt;
+  if (hiding) {
+    const result = redact(prompt, chatMap(chat));
+    outgoing = result.text;
+    saveVault();
+    if (result.hidden.length) {
+      const note = document.createElement("small");
+      note.className = "hidden-note";
+      note.textContent = "Hidden from the operator: " + summary(result.hidden);
+      note.title = "Sent as: " + outgoing;
+      you.after(note);
+    }
+  }
+  const map = vault[chat.id];
   const message = entry(turn, "Spareloom", "");
   const info = document.createElement("small");
   info.setAttribute("role", "status");
   message.after(info);
   info.textContent = "Sending…";
-  let first;
+  let first, shown = "";
   const elapsed = () => ((performance.now() - start) / 1000).toFixed(1);
   try {
     try {
       await retryRequest(
-        () => rpc("send", { request_id: id, message: prompt, previous_id: chat.previousId, model, chat: chat.id }),
+        () => rpc("send", { request_id: id, message: outgoing, previous_id: chat.previousId, model, chat: chat.id }),
         Date.now() + 60000,
         info,
       );
@@ -348,11 +386,12 @@ el("composer").onsubmit = async (event) => {
         info,
       );
       if (!result) throw Error("Request unavailable.");
-      if (result.answer && result.answer !== message.textContent) {
+      if (result.answer && result.answer !== shown) {
+        shown = result.answer;
         const thread = el("thread");
         const following =
           thread.scrollHeight - thread.scrollTop - thread.clientHeight < 70;
-        message.textContent = result.answer;
+        message.textContent = restore(result.answer, map);
         first ??= elapsed();
         if (following) thread.scrollTop = thread.scrollHeight;
       }

@@ -9,6 +9,7 @@ const text = {
     sending: "Sending…",
     fields: "Fill in your name, a valid email and a password with at least 8 characters.",
     agree: "Please confirm you understand the pilot terms.",
+    terms: "Operators must accept the confidentiality commitment.",
     hardware: "Tell us a bit about your machine.",
     confirm: "Request received! Check your inbox and confirm your email. We'll review your request after that.",
     pending: "Request received! It's pending approval — once approved, sign in at the chat with this email and password.",
@@ -36,6 +37,7 @@ const text = {
     sending: "Enviando…",
     fields: "Preencha seu nome, um e-mail válido e uma senha com pelo menos 8 caracteres.",
     agree: "Confirme que entendeu as condições do piloto.",
+    terms: "Operadores precisam aceitar o compromisso de sigilo.",
     hardware: "Conte um pouco sobre sua máquina.",
     confirm: "Pedido recebido! Confira sua caixa de entrada e confirme seu e-mail. Depois disso analisamos seu pedido.",
     pending: "Pedido recebido! Ele aguarda aprovação — depois de aprovado, entre no chat com este e-mail e senha.",
@@ -128,6 +130,7 @@ const say = (message, problem) => report(el("signup-status"), message, problem);
 form.addEventListener("change", () => {
   const role = form.elements.role.value;
   el("hardware-field").hidden = role === "tester";
+  el("terms-field").hidden = role === "tester";
   if (role !== "tester") selectTab(el("tab-operator"));
 });
 form.onsubmit = async (event) => {
@@ -136,6 +139,7 @@ form.onsubmit = async (event) => {
   const name = (f.name || "").trim();
   if (!name || !form.elements.email.checkValidity() || (f.password || "").length < 8) return say(t().fields, true);
   if (f.role !== "tester" && !(f.hardware || "").trim()) return say(t().hardware, true);
+  if (f.role !== "tester" && !f.operator_terms) return say(t().terms, true);
   if (!f.agree) return say(t().agree, true);
   if (!config) return say(t().setup, true);
   const button = el("signup-button");
@@ -154,6 +158,7 @@ form.onsubmit = async (event) => {
           name,
           hardware: (f.hardware || "").trim(),
           note: (f.note || "").trim(),
+          operator_terms: f.role !== "tester" && f.operator_terms ? "v1" : null,
           lang: document.documentElement.lang,
         },
       }),
@@ -174,6 +179,7 @@ form.onsubmit = async (event) => {
     if (Array.isArray(user.identities) && !user.identities.length) return say(t().exists, true);
     form.reset();
     el("hardware-field").hidden = true;
+    el("terms-field").hidden = true;
     say(data.access_token ? t().pending : t().confirm);
   } catch {
     say(t().failed, true);

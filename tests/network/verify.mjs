@@ -82,7 +82,7 @@ try {
   // Self-service sign-up creates a pending request only; approval grants the requested roles.
   const [s1,s2,s3]=Array.from({length:3},()=>randomUUID());
   await pool.query("insert into auth.users values ($1,'New@Example.com',$2),($3,'admin-made@example.com',null),($4,'bad@example.com',$5)",
-    [s1,{spareloom_role:'both',name:'  New Person ',hardware:'RTX 3060'},s2,s3,{spareloom_role:'root'}]);
+    [s1,{spareloom_role:'both',name:'  New Person ',hardware:'RTX 3060',operator_terms:'v1'},s2,s3,{spareloom_role:'root'}]);
   assert.equal((await admin('select count(*)::int as n from spareloom.access_requests')).rows[0].n,1);
   assert.deepEqual(await rpc(s1,'access'),{tester:false,operator:false,request:'pending'});
   await assert.rejects(rpc(s1,'submit',randomUUID(),'too early',null,key));
@@ -92,6 +92,13 @@ try {
   assert.equal((await admin(`select name from spareloom.access_requests where id='${s1}'`)).rows[0].name,'New Person');
   assert.deepEqual(await rpc(s2,'access'),{tester:false,operator:false,request:null});
   await assert.rejects(admin("select spareloom.approve('nobody@example.com')"));
+  // Operator role requires the accepted commitment unless granted explicitly.
+  const s4=randomUUID();
+  await pool.query("insert into auth.users values ($1,'noterms@example.com',$2)",[s4,{spareloom_role:'both',name:'No Terms'}]);
+  assert.match((await admin("select spareloom.approve('noterms@example.com') as r")).rows[0].r,/operator=false \(operator commitment not accepted\)/);
+  assert.deepEqual(await rpc(s4,'access'),{tester:true,operator:false,request:'approved'});
+  await admin("select spareloom.approve('noterms@example.com', null, true)");
+  assert.equal((await rpc(s4,'access')).operator,true);
   console.log('PASS: access requests.');
   // Chat history: grouping, isolation, 7-day expiry after last use, manual delete.
   async function serve(text) {

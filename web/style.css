@@ -282,3 +282,6 @@ nav button[aria-current] { background: #303330; color: #f2f8f3; }
 
 #history-note { font-size: .72rem; color: #8f918c; margin: 10px 4px 0; }
 .loading { color: #b1b1ac; font-size: .85rem; }
+.hide { display: flex; align-items: center; gap: 6px; font-size: .78rem; color: #b1b1ac; cursor: pointer; }
+.hide input { accent-color: #b2d0ba; }
+.user .hidden-note, .hidden-note { display: block; font-size: .72rem; color: #c1d5ee; opacity: .8; margin-top: 4px; }

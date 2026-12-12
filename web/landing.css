@@ -153,3 +153,5 @@ input[type=radio], input[type=checkbox] { accent-color: var(--sage); }
   .loom .nodes { gap: 6px; }
   .loom .nodes span { padding: 8px 10px; }
 }
+.plain { padding-left: 1.1em; margin: 8px 0 0; color: #c4c4bf; }
+.plain li { margin: 8px 0; }
