@@ -22,7 +22,7 @@ async function rpc(actor,name,...args) {
   } finally {client.release();}
 }
 try {
-  await admin("create schema auth; create role anon; create role authenticated; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$");
+  await admin("create schema auth; create role anon; create role authenticated; create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb); create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$");
   const dir=new URL('../../supabase/migrations/',import.meta.url);
   for(const f of readdirSync(dir).sort()) await admin(readFileSync(new URL(f,dir),'utf8'));
   const [u,v,a,b,c]=Array.from({length:5},()=>randomUUID());
@@ -79,5 +79,19 @@ try {
   await pool.query('update spareloom.members set test_grant=1 where id=$1',[owner]);
   await assert.rejects(rpc(owner,'submit',randomUUID(),'low balance',null,key));
   assert.equal((await admin('select count(*)::int as n from spareloom.receipts')).rows[0].n,2);
+  // Self-service sign-up creates a pending request only; approval grants the requested roles.
+  const [s1,s2,s3]=Array.from({length:3},()=>randomUUID());
+  await pool.query("insert into auth.users values ($1,'New@Example.com',$2),($3,'admin-made@example.com',null),($4,'bad@example.com',$5)",
+    [s1,{spareloom_role:'both',name:'  New Person ',hardware:'RTX 3060'},s2,s3,{spareloom_role:'root'}]);
+  assert.equal((await admin('select count(*)::int as n from spareloom.access_requests')).rows[0].n,1);
+  assert.deepEqual(await rpc(s1,'access'),{tester:false,operator:false,request:'pending'});
+  await assert.rejects(rpc(s1,'submit',randomUUID(),'too early',null,key));
+  await assert.rejects(rpc(s1,'register',...device(),'model',digest));
+  await admin("select spareloom.approve('new@example.com')");
+  assert.deepEqual(await rpc(s1,'access'),{tester:true,operator:true,request:'approved'});
+  assert.equal((await admin(`select name from spareloom.access_requests where id='${s1}'`)).rows[0].name,'New Person');
+  assert.deepEqual(await rpc(s2,'access'),{tester:false,operator:false,request:null});
+  await assert.rejects(admin("select spareloom.approve('nobody@example.com')"));
+  console.log('PASS: access requests.');
   console.log('PASS: concurrent routing, digest isolation, account boundaries, failover, stale attempts, partial recovery, cancel, context and credit settlement.');
 } finally { await pool.end(); }

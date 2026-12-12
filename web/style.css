@@ -276,4 +276,6 @@ nav button[aria-current] { background: #303330; color: #f2f8f3; }
 #credits ul { padding-left:1.2em; }
 #cancel { background:#413431; color:#ffded6; }
 
-.operator-link { color: #b8cdbd; font-size: .82rem; }
+.operator-link { display: block; color: #b8cdbd; font-size: .82rem; margin-top: 4px; }
+.join-link { font-size: .8rem; color: #b1b1ac; margin: 8px 0 0; }
+.join-link a { color: #b8cdbd; }

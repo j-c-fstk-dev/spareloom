@@ -4,93 +4,193 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#151515" />
-    <title>Spareloom · Chat</title>
-    <link rel="stylesheet" href="style.css" />
-    <script type="module" src="app.js"></script>
+    <meta name="description" content="Spareloom shares local Ollama inference between invited people. Closed pilot in testing." />
+    <title>Spareloom · Shared local inference (pilot)</title>
+    <link rel="stylesheet" href="landing.css" />
+    <script type="module" src="landing.js"></script>
   </head>
   <body>
-    <aside id="sidebar" aria-label="Workspace sidebar">
-      <div class="brand">
-        <i class="mark" aria-hidden="true"></i> Spareloom
-        <button id="close" aria-label="Close sidebar">×</button>
-      </div>
-      <button id="new" class="new">＋ &nbsp; New chat</button>
-      <nav aria-label="Chats open in this tab">
-        <h2>Chats in this tab</h2>
-        <div id="recents"></div>
+    <div class="pilot-bar" role="note">
+      <span data-l="en"><b>Pilot in testing.</b> Expect rough edges, downtime and resets. Test credits have no cash value.</span>
+      <span data-l="pt"><b>Piloto em fase de testes.</b> Pode haver falhas, instabilidade e reinícios. Os créditos de teste não têm valor em dinheiro.</span>
+    </div>
+
+    <header class="top">
+      <a class="brand" href="#top"><i class="mark" aria-hidden="true"></i> Spareloom</a>
+      <nav aria-label="Sections">
+        <a href="#how"><span data-l="en">How it works</span><span data-l="pt">Como funciona</span></a>
+        <a href="#guide"><span data-l="en">Guide</span><span data-l="pt">Como usar</span></a>
+        <a href="#credits"><span data-l="en">Credits</span><span data-l="pt">Créditos</span></a>
+        <a href="#faq">FAQ</a>
       </nav>
-      <section class="account">
-        <div id="account">
-          <h2>Pilot account</h2>
-          <form id="login">
-            <label
-              >Email<input
-                name="email"
-                type="email"
-                autocomplete="username"
-                required
-            /></label>
-            <label
-              >Password<input
-                name="password"
-                type="password"
-                autocomplete="current-password"
-                required
-            /></label>
-            <button class="primary">Sign in</button>
-          </form>
-        </div>
-        <details id="credits" hidden><summary>Test credits</summary><p id="balance"></p><small>100 credits reserved per request. Completed usage costs 1 credit per 100 tokens, rounded up, capped at 100. No cash value.</small><ul id="receipts"></ul></details>
-        <button id="logout" hidden>Sign out</button>
-        <p id="notice" role="status"></p>
-        <a class="operator-link" href="https://github.com/j-c-fstk-dev/spareloom/releases/tag/operator-v0.2.0">Get the Linux operator</a>
-      </section>
-    </aside>
-    <main>
-      <header>
-        <button id="menu" aria-label="Toggle sidebar" aria-controls="sidebar">
-          ☰</button
-        ><div class="heading"><strong id="chat-title">New chat</strong><label class="model-label">Model <select id="model" aria-label="Choose a model"><option value="">Connecting…</option></select></label></div>
-        <span class="status"
-          ><i id="lamp"></i><span id="status">Connecting…</span></span
-        ><button id="signin">Sign in</button>
-      </header>
-      <section id="thread" aria-label="Conversation">
-        <div id="entries">
-          <div id="empty">
-            <i class="mark" aria-hidden="true"></i>
-            <h1>What’s on your mind?</h1>
-            <p>Start a conversation with the pilot model.</p>
+      <div class="lang" role="group" aria-label="Language / Idioma">
+        <button type="button" data-set-lang="en">EN</button>
+        <button type="button" data-set-lang="pt-BR">PT</button>
+      </div>
+      <a class="btn ghost" href="chat.html"><span data-l="en">Open chat</span><span data-l="pt">Abrir o chat</span></a>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div>
+          <p class="eyebrow">
+            <span data-l="en">Closed pilot · testing phase</span>
+            <span data-l="pt">Piloto fechado · fase de testes</span>
+          </p>
+          <h1>
+            <span data-l="en">Spare GPUs, woven into one shared chat.</span>
+            <span data-l="pt">GPUs ociosas, tecidas num só chat compartilhado.</span>
+          </h1>
+          <p class="lede">
+            <span data-l="en">Spareloom routes your prompts to computers of invited operators running open models on Ollama. No cloud contract, no API keys — just people sharing idle hardware.</span>
+            <span data-l="pt">O Spareloom envia seus prompts para computadores de operadores convidados que rodam modelos abertos no Ollama. Sem contrato de nuvem, sem chave de API — só pessoas compartilhando hardware parado.</span>
+          </p>
+          <div class="cta">
+            <a class="btn primary" href="#join"><span data-l="en">Request access</span><span data-l="pt">Pedir acesso</span></a>
+            <a class="btn" href="chat.html"><span data-l="en">I already have an account</span><span data-l="pt">Já tenho conta</span></a>
           </div>
+          <p class="live" aria-live="polite"><i id="lamp"></i><span id="live">…</span></p>
+        </div>
+        <figure class="loom" aria-hidden="true">
+          <div class="node">tester</div>
+          <div class="threads"></div>
+          <div class="node">queue</div>
+          <div class="threads"></div>
+          <div class="nodes"><span>node A</span><span>node B</span><span>node C</span></div>
+        </figure>
+      </section>
+
+      <section id="how" class="band">
+        <h2><span data-l="en">How it works</span><span data-l="pt">Como funciona</span></h2>
+        <ol class="steps">
+          <li>
+            <h3><span data-l="en">You send a prompt</span><span data-l="pt">Você envia um prompt</span></h3>
+            <p><span data-l="en">Pick a model in the chat. The menu only shows models with online capacity right now.</span><span data-l="pt">Escolha um modelo no chat. O menu só mostra modelos com capacidade online agora.</span></p>
+          </li>
+          <li>
+            <h3><span data-l="en">The network routes it</span><span data-l="pt">A rede faz o roteamento</span></h3>
+            <p><span data-l="en">An idle node with the exact same model and digest claims the request. If it drops before answering, another one retries.</span><span data-l="pt">Um nó livre com exatamente o mesmo modelo e digest assume o pedido. Se ele cair antes de responder, outro tenta de novo.</span></p>
+          </li>
+          <li>
+            <h3><span data-l="en">The answer streams back</span><span data-l="pt">A resposta chega aos poucos</span></h3>
+            <p><span data-l="en">Text appears as it is generated. You can stop at any time — stopped requests cost nothing.</span><span data-l="pt">O texto aparece conforme é gerado. Você pode parar quando quiser — pedidos interrompidos não custam nada.</span></p>
+          </li>
+        </ol>
+        <div class="roles">
+          <article>
+            <h3><span data-l="en">For testers</span><span data-l="pt">Para testadores</span></h3>
+            <p><span data-l="en">Try open models without installing anything. 1,000 test credits to start, simple chat, response timing and token details.</span><span data-l="pt">Experimente modelos abertos sem instalar nada. 1.000 créditos de teste para começar, chat simples, tempos de resposta e detalhes de tokens.</span></p>
+          </article>
+          <article>
+            <h3><span data-l="en">For operators</span><span data-l="pt">Para operadores</span></h3>
+            <p><span data-l="en">Put an idle Linux machine to work. A small desktop app connects Ollama to the network — no port forwarding or router setup — and shows simulated earnings.</span><span data-l="pt">Coloque uma máquina Linux parada para trabalhar. Um app de desktop leve conecta o Ollama à rede — sem abrir portas ou configurar roteador — e mostra ganhos simulados.</span></p>
+          </article>
         </div>
       </section>
-      <footer>
-        <form id="composer">
-          <textarea
-            id="prompt"
-            aria-label="Your prompt"
-            placeholder="Message Spareloom"
-            maxlength="4000"
-            rows="2"
-            required
-          ></textarea>
-          <div class="actions">
-            <button type="button" id="cancel" hidden>Stop generating</button>
-            <small>Ctrl + Enter to send</small
-            ><button
-              id="send"
-              aria-label="Send request"
-              title="Send request"
-              disabled
-            >
-              ↑
-            </button>
-          </div>
+
+      <section id="guide">
+        <h2><span data-l="en">Quick guide</span><span data-l="pt">Guia rápido</span></h2>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" id="tab-tester" aria-controls="panel-tester" aria-selected="true"><span data-l="en">I want to chat</span><span data-l="pt">Quero conversar</span></button>
+          <button type="button" role="tab" id="tab-operator" aria-controls="panel-operator" aria-selected="false"><span data-l="en">I want to operate a node</span><span data-l="pt">Quero operar um nó</span></button>
+        </div>
+
+        <div role="tabpanel" id="panel-tester" aria-labelledby="tab-tester">
+          <ol class="howto">
+            <li><span data-l="en"><b>Request access</b> with the form below, choosing “Tester”.</span><span data-l="pt"><b>Peça acesso</b> pelo formulário abaixo, escolhendo “Testador”.</span></li>
+            <li><span data-l="en"><b>Confirm your email</b> (if asked) and wait for approval. The organizer reviews each request.</span><span data-l="pt"><b>Confirme seu e-mail</b> (se for solicitado) e aguarde a aprovação. O organizador revisa cada pedido.</span></li>
+            <li><span data-l="en"><b>Sign in</b> at the <a href="chat.html">chat</a> with the same email and password.</span><span data-l="pt"><b>Entre</b> no <a href="chat.html">chat</a> com o mesmo e-mail e senha.</span></li>
+            <li><span data-l="en"><b>Choose a model</b> at the top. The dot shows how many nodes are free.</span><span data-l="pt"><b>Escolha um modelo</b> no topo. O indicador mostra quantos nós estão livres.</span></li>
+            <li><span data-l="en"><b>Write and send</b> — <kbd>Ctrl</kbd> + <kbd>Enter</kbd> or the ↑ button. Use <i>Stop generating</i> to cancel.</span><span data-l="pt"><b>Escreva e envie</b> — <kbd>Ctrl</kbd> + <kbd>Enter</kbd> ou o botão ↑. Use <i>Stop generating</i> para cancelar.</span></li>
+          </ol>
+          <ul class="tips">
+            <li><span data-l="en"><b>New chat</b> starts a separate thread. Reloading the page clears visible chats.</span><span data-l="pt"><b>New chat</b> abre uma conversa separada. Recarregar a página apaga os chats visíveis.</span></li>
+            <li><span data-l="en"><b>Response details</b> under each answer show timing, tokens and the credits charged.</span><span data-l="pt"><b>Response details</b> abaixo de cada resposta mostra tempo, tokens e créditos cobrados.</span></li>
+            <li><span data-l="en"><b>Test credits</b> in the sidebar show your balance and latest receipts.</span><span data-l="pt"><b>Test credits</b> na barra lateral mostra seu saldo e últimos recibos.</span></li>
+            <li class="warn"><span data-l="en">Use only public or fictional content: operators serving the model can read your messages.</span><span data-l="pt">Use apenas conteúdo público ou fictício: operadores que servem o modelo podem ler suas mensagens.</span></li>
+          </ul>
+        </div>
+
+        <div role="tabpanel" id="panel-operator" aria-labelledby="tab-operator" hidden>
+          <ol class="howto">
+            <li><span data-l="en"><b>Request access</b> below, choosing “Operator” (or both), and describe your machine.</span><span data-l="pt"><b>Peça acesso</b> abaixo, escolhendo “Operador” (ou ambos), e descreva sua máquina.</span></li>
+            <li><span data-l="en"><b>Install Ollama</b> and pull at least one chat model:</span><span data-l="pt"><b>Instale o Ollama</b> e baixe pelo menos um modelo de chat:</span>
+              <pre><code>curl -fsSL https://ollama.com/install.sh | sh
+ollama pull llama3.2</code></pre></li>
+            <li><span data-l="en"><b>Download the operator</b> (Linux amd64 .deb) from the <a href="https://github.com/j-c-fstk-dev/spareloom/releases/tag/operator-v0.2.0">release page</a> and install it:</span><span data-l="pt"><b>Baixe o operador</b> (Linux amd64 .deb) na <a href="https://github.com/j-c-fstk-dev/spareloom/releases/tag/operator-v0.2.0">página de releases</a> e instale:</span>
+              <pre><code>sudo apt install ./spareloom-operator_0.2.0_amd64.deb</code></pre></li>
+            <li><span data-l="en"><b>Open Spareloom Operator</b> once approved, sign in with your account and choose one model. Its digest is detected automatically.</span><span data-l="pt"><b>Abra o Spareloom Operator</b> depois de aprovado, entre com sua conta e escolha um modelo. O digest é detectado automaticamente.</span></li>
+            <li><span data-l="en"><b>Stay online</b> while you can. Use <i>Go offline</i> before closing — it lets active work finish.</span><span data-l="pt"><b>Fique online</b> enquanto puder. Use <i>Go offline</i> antes de fechar — ele deixa o trabalho em andamento terminar.</span></li>
+          </ol>
+          <ul class="tips">
+            <li><span data-l="en">One app serves one model and one request at a time. Run one agent per Linux installation.</span><span data-l="pt">Um app atende um modelo e um pedido por vez. Rode um agente por instalação Linux.</span></li>
+            <li><span data-l="en">Messages you process are readable by you. Handle them discreetly.</span><span data-l="pt">As mensagens que você processa ficam legíveis para você. Trate-as com discrição.</span></li>
+            <li><span data-l="en">Full details: <a href="https://github.com/j-c-fstk-dev/spareloom/blob/main/operator/RELEASE.md">desktop setup</a>.</span><span data-l="pt">Detalhes completos: <a href="https://github.com/j-c-fstk-dev/spareloom/blob/main/operator/RELEASE.md">instalação do desktop</a> (em inglês).</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="credits" class="band">
+        <h2><span data-l="en">Test credits</span><span data-l="pt">Créditos de teste</span></h2>
+        <div class="figures">
+          <div><strong>1,000</strong><span data-l="en">starting credits per tester</span><span data-l="pt">créditos iniciais por testador</span></div>
+          <div><strong>100</strong><span data-l="en">held while a request runs</span><span data-l="pt">reservados durante cada pedido</span></div>
+          <div><strong>1 / 100</strong><span data-l="en">credit per 100 tokens, max 100</span><span data-l="pt">crédito a cada 100 tokens, máx. 100</span></div>
+          <div><strong>80%</strong><span data-l="en">goes to the operator</span><span data-l="pt">vai para o operador</span></div>
+        </div>
+        <p class="fine"><span data-l="en">Failed, expired and stopped requests cost zero. Credits are a simulation for the pilot: no cash value and no payouts.</span><span data-l="pt">Pedidos com falha, expirados ou interrompidos custam zero. Os créditos são uma simulação do piloto: sem valor em dinheiro e sem pagamentos.</span></p>
+      </section>
+
+      <section id="join">
+        <div class="join-copy">
+          <h2><span data-l="en">Request access</span><span data-l="pt">Pedir acesso</span></h2>
+          <p><span data-l="en">Create your account here. It stays pending until the organizer approves it — you'll then sign in with the same email and password.</span><span data-l="pt">Crie sua conta aqui. Ela fica pendente até o organizador aprovar — depois é só entrar com o mesmo e-mail e senha.</span></p>
+          <p class="fine"><span data-l="en">Spots are limited while we test. Operators with a GPU and a stable connection help the most.</span><span data-l="pt">As vagas são limitadas durante os testes. Operadores com GPU e conexão estável ajudam mais.</span></p>
+        </div>
+        <form id="signup" novalidate>
+          <label><span data-l="en">Name</span><span data-l="pt">Nome</span>
+            <input name="name" autocomplete="name" maxlength="80" required /></label>
+          <label>E-mail
+            <input name="email" type="email" autocomplete="email" required /></label>
+          <label><span data-l="en">Password (min. 8 characters)</span><span data-l="pt">Senha (mín. 8 caracteres)</span>
+            <input name="password" type="password" autocomplete="new-password" minlength="8" required /></label>
+          <fieldset>
+            <legend><span data-l="en">I want to join as</span><span data-l="pt">Quero participar como</span></legend>
+            <label class="choice"><input type="radio" name="role" value="tester" checked /> <span data-l="en">Tester</span><span data-l="pt">Testador</span></label>
+            <label class="choice"><input type="radio" name="role" value="operator" /> <span data-l="en">Operator</span><span data-l="pt">Operador</span></label>
+            <label class="choice"><input type="radio" name="role" value="both" /> <span data-l="en">Both</span><span data-l="pt">Ambos</span></label>
+          </fieldset>
+          <label id="hardware-field" hidden><span data-l="en">Your machine (GPU/CPU, RAM, models you can run)</span><span data-l="pt">Sua máquina (GPU/CPU, RAM, modelos que consegue rodar)</span>
+            <input name="hardware" maxlength="300" /></label>
+          <label><span data-l="en">Anything else? (optional)</span><span data-l="pt">Algo mais? (opcional)</span>
+            <textarea name="note" rows="2" maxlength="600"></textarea></label>
+          <label class="choice agree"><input type="checkbox" name="agree" required />
+            <span data-l="en">I understand this is a test: service may fail, data may be deleted, and operators can read prompts.</span>
+            <span data-l="pt">Entendo que é um teste: o serviço pode falhar, dados podem ser apagados e operadores podem ler os prompts.</span></label>
+          <button class="btn primary" id="signup-button"><span data-l="en">Send request</span><span data-l="pt">Enviar pedido</span></button>
+          <p id="signup-status" role="status"></p>
         </form>
-        <p class="privacy">
-          Use public or fictional content. Invited operators serving this model can read your messages and recent context.
-        </p>
-      </footer>
+      </section>
+
+      <section id="faq" class="band">
+        <h2>FAQ</h2>
+        <details><summary><span data-l="en">Is my data private?</span><span data-l="pt">Meus dados são privados?</span></summary>
+          <p><span data-l="en">No — not from operators. Prompts and recent context go to the operator serving your model. The pilot is for public or fictional content only.</span><span data-l="pt">Não em relação aos operadores. Prompts e o contexto recente vão para o operador que serve seu modelo. O piloto é só para conteúdo público ou fictício.</span></p></details>
+        <details><summary><span data-l="en">Why is no model available?</span><span data-l="pt">Por que nenhum modelo aparece?</span></summary>
+          <p><span data-l="en">Nodes are volunteers' machines and come and go. Try again later, or become an operator.</span><span data-l="pt">Os nós são máquinas de voluntários e entram e saem. Tente mais tarde — ou vire operador.</span></p></details>
+        <details><summary><span data-l="en">I signed up but can't send messages.</span><span data-l="pt">Me cadastrei mas não consigo enviar mensagens.</span></summary>
+          <p><span data-l="en">Your request is probably still pending. The chat shows your status after you sign in.</span><span data-l="pt">Seu pedido provavelmente ainda está pendente. O chat mostra seu status depois que você entra.</span></p></details>
+        <details><summary><span data-l="en">Does it cost anything?</span><span data-l="pt">Custa alguma coisa?</span></summary>
+          <p><span data-l="en">No. During the pilot everything runs on simulated credits.</span><span data-l="pt">Não. Durante o piloto tudo funciona com créditos simulados.</span></p></details>
+        <details><summary><span data-l="en">How do I report a problem?</span><span data-l="pt">Como reporto um problema?</span></summary>
+          <p><span data-l="en">Tell the organizer the app version, model name, request time and what you saw. Or open an issue on <a href="https://github.com/j-c-fstk-dev/spareloom/issues">GitHub</a>.</span><span data-l="pt">Informe ao organizador a versão do app, o nome do modelo, o horário do pedido e o que aconteceu. Ou abra uma issue no <a href="https://github.com/j-c-fstk-dev/spareloom/issues">GitHub</a>.</span></p></details>
+      </section>
     </main>
+
+    <footer class="bottom">
+      <span><i class="mark" aria-hidden="true"></i> Spareloom · <span data-l="en">closed pilot</span><span data-l="pt">piloto fechado</span></span>
+      <a href="chat.html"><span data-l="en">Chat</span><span data-l="pt">Chat</span></a>
+      <a href="https://github.com/j-c-fstk-dev/spareloom">GitHub</a>
+    </footer>
   </body>
 </html>

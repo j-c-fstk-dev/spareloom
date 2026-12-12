@@ -216,9 +216,18 @@ el("login").onsubmit = async (event) => {
     token = session.access_token;
     refreshWallet();
     form.reset();
-    if (compact.matches) sidebar(false);
     el("notice").textContent = "";
     controls();
+    const access = await rpc("access").catch(() => null);
+    if (access && !access.tester) {
+      el("notice").textContent = access.request === "pending"
+        ? "Your access request is pending approval. You can sign in again once the organizer approves it."
+        : access.request === "declined"
+          ? "Your access request was not approved for this pilot."
+          : access.operator
+            ? "This account is an operator only. Use Spareloom Operator to serve models."
+            : "This account needs a tester invitation.";
+    } else if (compact.matches) sidebar(false);
   } catch (err) {
     el("notice").textContent = err.message;
   }
@@ -328,6 +337,13 @@ el("composer").onsubmit = async (event) => {
     refreshWallet();
   }
 };
+if (/access_token|type=signup/.test(location.hash)) {
+  history.replaceState(null, "", location.pathname);
+  el("notice").textContent = "Email confirmed. Your request will be reviewed; sign in once it is approved.";
+} else if (/error_description/.test(location.hash)) {
+  history.replaceState(null, "", location.pathname);
+  el("notice").textContent = "The confirmation link is invalid or expired.";
+}
 try {
   const res = await fetch("./config.json");
   config = await res.json();
