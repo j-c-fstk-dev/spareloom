@@ -4,9 +4,9 @@ Share local Ollama inference with invited testers. The browser and operator comm
 
 ## Join the closed pilot
 
-**Tester:** ask the organizer for an account, sign in at [the chat](https://spareloom.netlify.app), select a model and send a public or fictional prompt. The model menu shows matching online capacity. Operators serving that model can read the prompt and recent context. New chat starts a separate thread; reloading clears the visible chats. Expand Response details for usage and latency. Open Test credits in the sidebar for the balance and latest receipts.
+**Tester:** ask the organizer for an account, request access on [the landing page](https://spareloom.netlify.app) (or ask the organizer), then sign in at [the chat](https://spareloom.netlify.app/chat.html), select a model and send a public or fictional prompt. The model menu shows matching online capacity. Operators serving that model can read the prompt and recent context. New chat starts a separate thread; reloading clears the visible chats. Expand Response details for usage and latency. Open Test credits in the sidebar for the balance and latest receipts.
 
-**Operator:** ask for an operator invitation, start Ollama with at least one local chat model and install the Linux amd64 .deb from [Releases](https://github.com/j-c-fstk-dev/spareloom/releases/tag/operator-v0.2.0). Follow the [desktop setup](operator/RELEASE.md). One process serves one model and one request at a time. Different operators can serve different models. For failover tests, run the same model artifact on at least two separate installations.
+**Operator:** request operator access on the landing page or ask for an invitation, start Ollama with at least one local chat model and install the Linux amd64 .deb from [Releases](https://github.com/j-c-fstk-dev/spareloom/releases/tag/operator-v0.2.0). Follow the [desktop setup](operator/RELEASE.md). One process serves one model and one request at a time. Different operators can serve different models. For failover tests, run the same model artifact on at least two separate installations.
 
 ## Upgrade the existing pilot
 
@@ -20,7 +20,25 @@ insert into spareloom.members(id) values ('TESTER_AUTH_UUID') on conflict do not
 insert into spareloom.operators(id) values ('OPERATOR_AUTH_UUID') on conflict do nothing;
 ```
 
-To retire an operator, set enabled=false on their spareloom.operators row. Nodes stop receiving work and disappear from the catalogue. A participant may have either or both roles. Use separate accounts during acceptance testing. For local web development, run `node web/configure.mjs` with the same public variables and `python3 -m http.server 5173 --directory web`.
+### Self-service access requests (landing page)
+
+The site root is a bilingual (EN / PT-BR) landing page with usage instructions and a sign-up form; the chat lives at `/chat.html`. Sign-up creates an Auth user plus a pending row in `spareloom.access_requests`. It grants nothing until an administrator approves it.
+
+1. Run [migration 007](supabase/migrations/007_access_requests.sql) once.
+2. Under Authentication → Sign In / Providers, enable **Allow new users to sign up** and keep **Confirm email** on. Under URL Configuration, set the Site URL to the Netlify site and add `https://<site>/chat.html` to the redirect URLs. Consider enabling CAPTCHA protection against spam sign-ups.
+3. Review and decide in the SQL Editor:
+
+```sql
+select email, name, wants_tester, wants_operator, hardware, note, created_at
+  from spareloom.access_requests where status = 'pending' order by created_at;
+select spareloom.approve('person@example.com');               -- grants the requested roles
+select spareloom.approve('person@example.com', true, false);  -- tester only
+select spareloom.decline('person@example.com');
+```
+
+Approval is per role; the chat tells signed-in users when their request is still pending. If sign-ups stay disabled, the form reports that sign-ups are closed and manual invitations keep working as below.
+
+To retire an operator, set enabled=false on their spareloom.operators row. Nodes stop receiving work and disappear from the catalogue. A participant may have either or both roles. Use separate accounts during acceptance testing. For local web development, run `node web/configure.mjs` with the same public variables and `python3 -m http.server 5173 --directory web` (landing page at `/`, chat at `/chat.html`).
 
 **CLI alternative:** export SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, OPERATOR_EMAIL, MODEL_ID and MODEL_BASE_URL (http://127.0.0.1:11434/v1 for Ollama). Run `python3 agent/worker.py` and enter the operator password. Standalone llama.cpp operators must additionally set MODEL_SHA256 to the hex digest of their model file. Routing identity is reported by invited hosts; the pilot does not provide hardware attestation.
 
