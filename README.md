@@ -4,9 +4,9 @@ Share local Ollama inference with invited testers. The browser and operator comm
 
 ## Join the closed pilot
 
-**Tester:** ask the organizer for an account, request access on [the landing page](https://spareloom.netlify.app) (or ask the organizer), then sign in there with "I have an account" or directly in [the chat](https://spareloom.netlify.app/chat.html), select a model and send a public or fictional prompt. The model menu shows matching online capacity. Operators serving that model can read the prompt and recent context. New chat starts a separate thread. Recent chats are listed in the sidebar after sign-in and are deleted, with their prompts and answers, 7 days after their last use (a new message or opening the chat). Expand Response details for usage and latency. Open Test credits in the sidebar for the balance and latest receipts.
+**Tester:** request access on [the landing page](https://spareloom.netlify.app) (or ask the organizer), then sign in there with "I have an account" or directly in [the chat](https://spareloom.netlify.app/chat.html), select a model and send a prompt. The model menu shows matching online capacity. Keep **Hide personal data** on and avoid sensitive content: the operator's machine processes the prompt and recent context (see [Privacy](#privacy)). New chat starts a separate thread. Recent chats are listed in the sidebar after sign-in and are deleted, with their prompts and answers, 7 days after their last use (a new message or opening the chat). Expand Response details for usage and latency. Open Test credits in the sidebar for the balance and latest receipts.
 
-**Operator:** request operator access on the landing page or ask for an invitation, start Ollama with at least one local chat model and install the Linux amd64 .deb from [Releases](https://github.com/j-c-fstk-dev/spareloom/releases/tag/operator-v0.2.0). Follow the [desktop setup](operator/RELEASE.md). One process serves one model and one request at a time. Different operators can serve different models. For failover tests, run the same model artifact on at least two separate installations.
+**Operator:** request operator access on the landing page (accepting the confidentiality commitment) or ask for an invitation, start Ollama with at least one local chat model and install the Linux amd64 .deb from [Releases](https://github.com/j-c-fstk-dev/spareloom/releases/tag/operator-v0.2.0). Follow the [desktop setup](operator/RELEASE.md). One process serves one model and one request at a time. Different operators can serve different models. For failover tests, run the same model artifact on at least two separate installations.
 
 ## Upgrade the existing pilot
 
@@ -24,7 +24,7 @@ insert into spareloom.operators(id) values ('OPERATOR_AUTH_UUID') on conflict do
 
 The site root is a bilingual (EN / PT-BR) landing page with usage instructions and a sign-up form; the chat lives at `/chat.html`. Sign-up creates an Auth user plus a pending row in `spareloom.access_requests`. It grants nothing until an administrator approves it.
 
-1. Run [migration 007](supabase/migrations/007_access_requests.sql) once.
+1. Run [migration 007](supabase/migrations/007_access_requests.sql) and [migration 009](supabase/migrations/009_operator_commitment.sql) once.
 2. Under Authentication → Sign In / Providers, enable **Allow new users to sign up** and keep **Confirm email** on. Under URL Configuration, set the Site URL to the Netlify site and add `https://<site>/chat.html` to the redirect URLs. Consider enabling CAPTCHA protection against spam sign-ups.
 3. Review and decide in the SQL Editor:
 
@@ -36,11 +36,23 @@ select spareloom.approve('person@example.com', true, false);  -- tester only
 select spareloom.decline('person@example.com');
 ```
 
-Approval is per role; the chat tells signed-in users when their request is still pending. If sign-ups stay disabled, the form reports that sign-ups are closed and manual invitations keep working as below.
+Approval is per role. The operator role is granted only if the request accepted the operator commitment (`operator_terms_at` is set); otherwise `approve` grants the tester role and says so, and `spareloom.approve(email, null, true)` overrides it explicitly for operators you vetted another way; the chat tells signed-in users when their request is still pending. If sign-ups stay disabled, the form reports that sign-ups are closed and manual invitations keep working as below.
 
 To retire an operator, set enabled=false on their spareloom.operators row. Nodes stop receiving work and disappear from the catalogue. A participant may have either or both roles. Use separate accounts during acceptance testing. For local web development, run `node web/configure.mjs` with the same public variables and `python3 -m http.server 5173 --directory web` (landing page at `/`, chat at `/chat.html`).
 
 **CLI alternative:** export SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, OPERATOR_EMAIL, MODEL_ID and MODEL_BASE_URL (http://127.0.0.1:11434/v1 for Ollama). Run `python3 agent/worker.py` and enter the operator password. Standalone llama.cpp operators must additionally set MODEL_SHA256 to the hex digest of their model file. Routing identity is reported by invited hosts; the pilot does not provide hardware attestation.
+
+## Privacy
+
+Operators run the model, so their machine necessarily processes readable text; nothing on consumer hardware can fully prevent a determined operator from capturing it. The pilot reduces exposure instead:
+
+- **Personal data hidden in the browser.** With *Hide personal data* on (the default), [web/redact.js](web/redact.js) replaces emails, phone numbers, CPF/CNPJ, card numbers (Luhn-checked), IPv4 addresses, CEPs and any text wrapped in `[[double brackets]]` with placeholders such as `[EMAIL_1]` before the prompt leaves the device. The same value keeps the same placeholder within a chat. Supabase and operators only store and see placeholders; the mapping lives in the tester's `localStorage` and restores the real values in their own view. Free-form names, addresses and context are not detected unless marked.
+- **No identity to operators.** A claimed job carries only its ID, a lease ticket and the messages; never the tester's name, email or account ID.
+- **No content in the operator app.** The desktop shows status, timing and credits only, and discards the worker's error output. The CLI worker prints no prompts.
+- **Operator commitment.** Operators agree not to read, store, share or log prompts and answers, not to modify the software to capture them, and to keep Ollama debug logging off (`OLLAMA_DEBUG` unset; Ollama does not log prompts by default).
+- **Retention.** Chats are deleted 7 days after last use.
+
+Run the redaction tests with `node --test tests/web/*.test.mjs`.
 
 ## How test credits work
 

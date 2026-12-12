@@ -20,6 +20,7 @@
       <nav aria-label="Sections">
         <a href="#how"><span data-l="en">How it works</span><span data-l="pt">Como funciona</span></a>
         <a href="#guide"><span data-l="en">Guide</span><span data-l="pt">Como usar</span></a>
+        <a href="#privacy"><span data-l="en">Privacy</span><span data-l="pt">Privacidade</span></a>
         <a href="#credits"><span data-l="en">Credits</span><span data-l="pt">Créditos</span></a>
         <a href="#faq">FAQ</a>
       </nav>
@@ -102,12 +103,13 @@
             <li><span data-l="en"><b>Sign in</b> at the <a href="chat.html">chat</a> with the same email and password.</span><span data-l="pt"><b>Entre</b> no <a href="chat.html">chat</a> com o mesmo e-mail e senha.</span></li>
             <li><span data-l="en"><b>Choose a model</b> at the top. The dot shows how many nodes are free.</span><span data-l="pt"><b>Escolha um modelo</b> no topo. O indicador mostra quantos nós estão livres.</span></li>
             <li><span data-l="en"><b>Write and send</b> — <kbd>Ctrl</kbd> + <kbd>Enter</kbd> or the ↑ button. Use <i>Stop generating</i> to cancel.</span><span data-l="pt"><b>Escreva e envie</b> — <kbd>Ctrl</kbd> + <kbd>Enter</kbd> ou o botão ↑. Use <i>Stop generating</i> para cancelar.</span></li>
+            <li><span data-l="en"><b>Keep <i>Hide personal data</i> on.</b> Emails, phones, CPF and similar are replaced before sending. Wrap names in <code>[[double brackets]]</code> to hide them too.</span><span data-l="pt"><b>Deixe <i>Hide personal data</i> ligado.</b> E-mails, telefones, CPF e afins são trocados antes do envio. Coloque nomes entre <code>[[colchetes duplos]]</code> para ocultá-los também.</span></li>
           </ol>
           <ul class="tips">
             <li><span data-l="en"><b>New chat</b> starts a separate thread. Your chats stay in the sidebar and are deleted 7 days after you last use them.</span><span data-l="pt"><b>New chat</b> abre uma conversa separada. Seus chats ficam na barra lateral e são apagados 7 dias depois do último uso.</span></li>
             <li><span data-l="en"><b>Response details</b> under each answer show timing, tokens and the credits charged.</span><span data-l="pt"><b>Response details</b> abaixo de cada resposta mostra tempo, tokens e créditos cobrados.</span></li>
             <li><span data-l="en"><b>Test credits</b> in the sidebar show your balance and latest receipts.</span><span data-l="pt"><b>Test credits</b> na barra lateral mostra seu saldo e últimos recibos.</span></li>
-            <li class="warn"><span data-l="en">Use only public or fictional content: operators serving the model can read your messages.</span><span data-l="pt">Use apenas conteúdo público ou fictício: operadores que servem o modelo podem ler suas mensagens.</span></li>
+            <li class="warn"><span data-l="en">Operators serving the model receive the text that is sent. Avoid sensitive content, even with personal data hidden.</span><span data-l="pt">Operadores que servem o modelo recebem o texto enviado. Evite conteúdo sensível, mesmo com os dados pessoais ocultos.</span></li>
           </ul>
         </div>
 
@@ -124,13 +126,36 @@ ollama pull llama3.2</code></pre></li>
           </ol>
           <ul class="tips">
             <li><span data-l="en">One app serves one model and one request at a time. Run one agent per Linux installation.</span><span data-l="pt">Um app atende um modelo e um pedido por vez. Rode um agente por instalação Linux.</span></li>
-            <li><span data-l="en">Messages you process are readable by you. Handle them discreetly.</span><span data-l="pt">As mensagens que você processa ficam legíveis para você. Trate-as com discrição.</span></li>
+            <li><span data-l="en">The operator app never shows prompts or answers — only status, timing and credits. Operators commit not to read, store or share them, not to modify the software to capture them, and to keep Ollama debug logging off (<code>OLLAMA_DEBUG</code> unset).</span><span data-l="pt">O app do operador nunca mostra prompts nem respostas — só status, tempos e créditos. Operadores se comprometem a não ler, guardar ou compartilhar esse conteúdo, a não modificar o software para capturá-lo e a manter o log de depuração do Ollama desligado (<code>OLLAMA_DEBUG</code> sem valor).</span></li>
             <li><span data-l="en">Full details: <a href="https://github.com/j-c-fstk-dev/spareloom/blob/main/operator/RELEASE.md">desktop setup</a>.</span><span data-l="pt">Detalhes completos: <a href="https://github.com/j-c-fstk-dev/spareloom/blob/main/operator/RELEASE.md">instalação do desktop</a> (em inglês).</span></li>
           </ul>
         </div>
       </section>
 
-      <section id="credits" class="band">
+      <section id="privacy" class="band">
+        <h2><span data-l="en">Privacy: what we protect, and what we can't</span><span data-l="pt">Privacidade: o que protegemos e o que não dá</span></h2>
+        <div class="roles">
+          <article>
+            <h3><span data-l="en">Protected</span><span data-l="pt">Protegido</span></h3>
+            <ul class="plain">
+              <li><span data-l="en">Personal data (emails, phones, CPF/CNPJ, cards, IPs, CEPs and anything in <code>[[ ]]</code>) is swapped for placeholders <b>in your browser</b>. Operators and our database only see <code>[EMAIL_1]</code>; the real values stay on your device and reappear in your view.</span><span data-l="pt">Dados pessoais (e-mails, telefones, CPF/CNPJ, cartões, IPs, CEPs e tudo entre <code>[[ ]]</code>) são trocados por marcadores <b>no seu navegador</b>. Operadores e nosso banco só veem <code>[EMAIL_1]</code>; os valores reais ficam no seu aparelho e reaparecem só para você.</span></li>
+              <li><span data-l="en">Operators never receive your name, email or account ID.</span><span data-l="pt">Operadores nunca recebem seu nome, e-mail ou ID de conta.</span></li>
+              <li><span data-l="en">The operator app shows no message content, and operators sign a confidentiality commitment.</span><span data-l="pt">O app do operador não mostra o conteúdo das mensagens, e operadores assinam um compromisso de sigilo.</span></li>
+              <li><span data-l="en">Chats are deleted 7 days after you last use them.</span><span data-l="pt">Os chats são apagados 7 dias depois do último uso.</span></li>
+            </ul>
+          </article>
+          <article>
+            <h3><span data-l="en">Not guaranteed</span><span data-l="pt">Não garantido</span></h3>
+            <ul class="plain">
+              <li><span data-l="en">The model needs readable text, so whoever controls the machine could technically capture what is sent.</span><span data-l="pt">O modelo precisa do texto legível, então quem controla a máquina poderia tecnicamente capturar o que é enviado.</span></li>
+              <li><span data-l="en">Automatic hiding finds structured data, not free-form names, addresses or context. Mark those with <code>[[ ]]</code>.</span><span data-l="pt">A ocultação automática encontra dados estruturados, não nomes, endereços ou contexto escritos livremente. Marque esses com <code>[[ ]]</code>.</span></li>
+              <li><span data-l="en">So: no secrets, health, financial or confidential work data in this pilot.</span><span data-l="pt">Por isso: nada de segredos, dados de saúde, financeiros ou confidenciais de trabalho neste piloto.</span></li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section id="credits">
         <h2><span data-l="en">Test credits</span><span data-l="pt">Créditos de teste</span></h2>
         <div class="figures">
           <div><strong>1,000</strong><span data-l="en">starting credits per tester</span><span data-l="pt">créditos iniciais por testador</span></div>
@@ -141,7 +166,7 @@ ollama pull llama3.2</code></pre></li>
         <p class="fine"><span data-l="en">Failed, expired and stopped requests cost zero. Credits are a simulation for the pilot: no cash value and no payouts.</span><span data-l="pt">Pedidos com falha, expirados ou interrompidos custam zero. Os créditos são uma simulação do piloto: sem valor em dinheiro e sem pagamentos.</span></p>
       </section>
 
-      <section id="join">
+      <section id="join" class="band">
         <div class="join-copy">
           <h2><span data-l="en">Request access or sign in</span><span data-l="pt">Peça acesso ou entre</span></h2>
           <p><span data-l="en">New here? Create your account. It stays pending until the organizer approves it — you'll then sign in with the same email and password.</span><span data-l="pt">Primeira vez? Crie sua conta. Ela fica pendente até o organizador aprovar — depois é só entrar com o mesmo e-mail e senha.</span></p>
@@ -178,19 +203,22 @@ ollama pull llama3.2</code></pre></li>
             <input name="hardware" maxlength="300" /></label>
           <label><span data-l="en">Anything else? (optional)</span><span data-l="pt">Algo mais? (opcional)</span>
             <textarea name="note" rows="2" maxlength="600"></textarea></label>
+          <label class="choice agree" id="terms-field" hidden><input type="checkbox" name="operator_terms" />
+            <span data-l="en">As an operator, I will not read, store, share or log the prompts and answers I process, will not modify the software to capture them, and will keep Ollama debug logging off.</span>
+            <span data-l="pt">Como operador, não vou ler, guardar, compartilhar ou registrar os prompts e respostas que processar, não vou modificar o software para capturá-los e vou manter o log de depuração do Ollama desligado.</span></label>
           <label class="choice agree"><input type="checkbox" name="agree" required />
-            <span data-l="en">I understand this is a test: service may fail, data may be deleted, and operators can read prompts.</span>
-            <span data-l="pt">Entendo que é um teste: o serviço pode falhar, dados podem ser apagados e operadores podem ler os prompts.</span></label>
+            <span data-l="en">I understand this is a test: service may fail, data may be deleted, and operators' machines process the prompts I send.</span>
+            <span data-l="pt">Entendo que é um teste: o serviço pode falhar, dados podem ser apagados e as máquinas dos operadores processam os prompts que eu enviar.</span></label>
           <button class="btn primary" id="signup-button"><span data-l="en">Send request</span><span data-l="pt">Enviar pedido</span></button>
           <p id="signup-status" class="form-status" role="status"></p>
         </form>
         </div>
       </section>
 
-      <section id="faq" class="band">
+      <section id="faq">
         <h2>FAQ</h2>
         <details><summary><span data-l="en">Is my data private?</span><span data-l="pt">Meus dados são privados?</span></summary>
-          <p><span data-l="en">No — not from operators. Prompts and recent context go to the operator serving your model. The pilot is for public or fictional content only.</span><span data-l="pt">Não em relação aos operadores. Prompts e o contexto recente vão para o operador que serve seu modelo. O piloto é só para conteúdo público ou fictício.</span></p></details>
+          <p><span data-l="en">Partly. Personal data is hidden in your browser before sending, operators don't know who you are, and their app shows no content. But the operator's machine processes the text, so avoid sensitive content. See <a href="#privacy">Privacy</a>.</span><span data-l="pt">Em parte. Dados pessoais são ocultados no seu navegador antes do envio, operadores não sabem quem você é e o app deles não mostra conteúdo. Mas a máquina do operador processa o texto, então evite conteúdo sensível. Veja <a href="#privacy">Privacidade</a>.</span></p></details>
         <details><summary><span data-l="en">Why is no model available?</span><span data-l="pt">Por que nenhum modelo aparece?</span></summary>
           <p><span data-l="en">Nodes are volunteers' machines and come and go. Try again later, or become an operator.</span><span data-l="pt">Os nós são máquinas de voluntários e entram e saem. Tente mais tarde — ou vire operador.</span></p></details>
         <details><summary><span data-l="en">I signed up but can't send messages.</span><span data-l="pt">Me cadastrei mas não consigo enviar mensagens.</span></summary>

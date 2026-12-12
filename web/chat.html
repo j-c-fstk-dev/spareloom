@@ -79,6 +79,7 @@
           ></textarea>
           <div class="actions">
             <button type="button" id="cancel" hidden>Stop generating</button>
+            <label class="hide" title="Emails, phones, CPF/CNPJ, card numbers, IPs and CEPs are replaced by placeholders before sending. Wrap names or other private text in [[double brackets]]. The real values stay in this browser."><input type="checkbox" id="hide" checked /> Hide personal data</label>
             <small>Ctrl + Enter to send</small
             ><button
               id="send"
@@ -91,7 +92,7 @@
           </div>
         </form>
         <p class="privacy">
-          Use public or fictional content. Invited operators serving this model can read your messages and recent context.
+          Operators serving this model can read what is sent. Personal data is hidden automatically; wrap names in [[double brackets]] to hide them too. Avoid sensitive content.
         </p>
       </footer>
     </main>
