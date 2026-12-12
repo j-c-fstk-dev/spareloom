@@ -17,8 +17,8 @@ def post(url, body, headers=None, timeout=12):
     return json.loads(raw) if raw.strip() else None
 
 
-def generate(endpoint, model, prompt, publish):
-    payload = {"model": model, "messages": [{"role": "user", "content": prompt}],
+def generate(endpoint, model, messages, publish, counts):
+    payload = {"model": model, "messages": messages, "stream_options": {"include_usage": True},
                "max_tokens": 384, "stream": True}
     request = Request(endpoint + "/chat/completions", json.dumps(payload).encode(),
                       {"Content-Type": "application/json", "Accept": "text/event-stream"})
@@ -43,6 +43,12 @@ def generate(endpoint, model, prompt, publish):
             chunk = json.loads(data)
             if "error" in chunk:
                 raise ValueError("Model stream failed")
+            usage = chunk.get("usage")
+            if isinstance(usage, dict):
+                for field in ("prompt_tokens", "completion_tokens"):
+                    value = usage.get(field)
+                    if type(value) is int and 0 <= value <= 2147483647:
+                        counts[field] = value
             choices = chunk.get("choices", [])
             if not choices:
                 continue
@@ -79,7 +85,7 @@ def work(session, endpoint, model, draining=None, report=None):
 
     while draining is None or not draining.is_set():
         check_model(endpoint, model)
-        task = rpc("claim")
+        task = rpc("claim_turn")
         if not task:
             if draining is None:
                 time.sleep(3)
@@ -88,6 +94,7 @@ def work(session, endpoint, model, draining=None, report=None):
             continue
         if report:
             report("generating")
+        counts = {}
         first = True
         stop = threading.Event()
         pulse = threading.Thread(target=heartbeat, args=(stop,), daemon=True)
@@ -105,14 +112,16 @@ def work(session, endpoint, model, draining=None, report=None):
                     except (OSError, ValueError):
                         print("Partial response update unavailable.", flush=True)
 
-                result = generate(endpoint, model, task["prompt"], publish)
+                result = generate(endpoint, model, task["messages"], publish, counts)
             except TimeoutError as error:
                 print(f"Model generation timed out: {error}", flush=True)
                 result = None
             except (OSError, ValueError, KeyError, IndexError, TypeError):
                 print("Local inference failed. Check the model server.", flush=True)
                 result = None
-            rpc("finish", {"request_id": task["id"], "result_text": result})
+            rpc("finish_turn", {"request_id": task["id"], "result_text": result,
+                                "input_count": counts.get("prompt_tokens"),
+                                "output_count": counts.get("completion_tokens")})
             if report:
                 report("completed" if result is not None else "failed")
         finally:

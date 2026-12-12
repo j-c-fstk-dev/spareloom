@@ -1,6 +1,6 @@
 {
   "productName":"Spareloom Operator",
-  "version":"0.1.0",
+  "version":"0.1.1",
   "identifier":"dev.spareloom.operator",
   "build":{"frontendDist":"ui"},
   "app":{"withGlobalTauri":true,"windows":[{"title":"Spareloom Operator","width":680,"height":720,"minWidth":450,"minHeight":590}],"security":{"csp":"default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self'; script-src 'self'"}},

@@ -102,7 +102,7 @@ function createChat(title) {
   link.textContent = title;
   link.title = title;
   link.disabled = busy;
-  const chat = {panel, link, draft: el("prompt").value};
+  const chat = {panel, link, previousId: null, draft: el("prompt").value};
   link.onclick = () => selectChat(chat);
   el("entries").append(panel);
   el("recents").prepend(link);
@@ -182,6 +182,7 @@ el("composer").onsubmit = async (event) => {
   const id = crypto.randomUUID();
   const start = performance.now();
   if (!activeChat) createChat(prompt);
+  const chat = activeChat;
   const turn = document.createElement("article");
   turn.className = "turn";
   activeChat.panel.append(turn);
@@ -196,7 +197,7 @@ el("composer").onsubmit = async (event) => {
   try {
     try {
       await retryRequest(
-        () => rpc("submit", { request_id: id, message: prompt }),
+        () => rpc("submit_turn", { request_id: id, message: prompt, previous_id: chat.previousId }),
         Date.now() + 60000,
         info,
       );
@@ -222,12 +223,22 @@ el("composer").onsubmit = async (event) => {
         if (following) thread.scrollTop = thread.scrollHeight;
       }
       if (result.state === "completed") {
+        chat.previousId = id;
         const details = document.createElement("details");
         const summary = document.createElement("summary");
         summary.textContent = "Response details";
         const timing = document.createElement("small");
         timing.textContent = `First text ${first}s · Total ${elapsed()}s`;
-        details.append(summary, timing);
+        const usage = document.createElement("small");
+        const input = result.input_tokens, output = result.output_tokens;
+        const total = Number.isInteger(input) && Number.isInteger(output)
+          ? ` · Total ${input + output}` : "";
+        usage.textContent = `Tokens · Input ${input ?? "unavailable"} · Output ${output ?? "unavailable"}${total}`;
+        const history = document.createElement("small");
+        history.textContent = Number.isInteger(result.context_turns)
+          ? `Previous exchanges sent: ${result.context_turns}`
+          : "Context unavailable with this operator version.";
+        details.append(summary, timing, usage, history);
         info.replaceWith(details);
         return;
       }
