@@ -13,6 +13,7 @@ struct Session {
     models: Vec<String>,
     activity: Vec<Value>,
     draining: bool,
+    earnings: f64,
 }
 
 type Shared = Arc<Mutex<Session>>;
@@ -36,6 +37,7 @@ fn start(shared: &Shared, command: Value) -> Result<(), String> {
     session.status = "connecting".into();
     session.draining = false;
     session.message.clear();
+    if command["action"] == "connect" { session.activity.clear(); session.earnings = 0.0; }
     let shared = Arc::clone(shared);
     thread::spawn(move || {
         let output = child.stdout.take().unwrap();
@@ -43,6 +45,7 @@ fn start(shared: &Shared, command: Value) -> Result<(), String> {
             let Ok(data) = serde_json::from_str::<Value>(&line) else { continue };
             let Some(status) = data["state"].as_str() else { continue };
             let mut session = shared.lock().unwrap();
+            if let Some(total) = data["earnings"].as_f64() { session.earnings = total; }
             match status {
                 "models" => {
                     session.models = serde_json::from_value(data["models"].clone()).unwrap_or_default();
@@ -51,6 +54,7 @@ fn start(shared: &Shared, command: Value) -> Result<(), String> {
                     session.message = data["message"].as_str().unwrap_or("Worker error.").into();
                 }
                 "completed" | "failed" => {
+                    session.earnings += data["earned"].as_f64().unwrap_or(0.0);
                     session.activity.insert(0, data.clone());
                     session.activity.truncate(8);
                 }
@@ -95,7 +99,7 @@ fn disconnect(state: State<Shared>) -> Result<(), String> {
 fn snapshot(state: State<Shared>) -> Value {
     let s = state.lock().unwrap();
     json!({"status":s.status,"busy":s.input.is_some(),"draining":s.draining,
-        "message":s.message,"models":s.models,"activity":s.activity})
+        "earnings":s.earnings,"message":s.message,"models":s.models,"activity":s.activity})
 }
 
 fn main() {

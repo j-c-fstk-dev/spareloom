@@ -269,3 +269,11 @@ nav button[aria-current] { background: #303330; color: #f2f8f3; }
 .assistant details { color: #a8ada7; font-size: .78rem; margin-top: 8px; }
 .assistant summary { width: fit-content; cursor: pointer; }
 .entry .problem { color: #efca90; border-left: 2px solid #ac8652; padding-left: 8px; }
+
+.model-label { display:flex; align-items:center; gap:6px; font-size:.75rem; color:#b5beb7; }
+#model { max-width:100%; min-width:0; background:#232624; color:#e7eee8; border:1px solid #505751; border-radius:6px; padding:3px; }
+#credits { font-size:.86rem; padding:8px 0; }
+#credits ul { padding-left:1.2em; }
+#cancel { background:#413431; color:#ffded6; }
+
+.operator-link { color: #b8cdbd; font-size: .82rem; }

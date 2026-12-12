@@ -40,15 +40,17 @@
             <button class="primary">Sign in</button>
           </form>
         </div>
+        <details id="credits" hidden><summary>Test credits</summary><p id="balance"></p><small>100 credits reserved per request. Completed usage costs 1 credit per 100 tokens, rounded up, capped at 100. No cash value.</small><ul id="receipts"></ul></details>
         <button id="logout" hidden>Sign out</button>
         <p id="notice" role="status"></p>
+        <a class="operator-link" href="https://github.com/j-c-fstk-dev/spareloom/releases/tag/operator-v0.2.0">Get the Linux operator</a>
       </section>
     </aside>
     <main>
       <header>
         <button id="menu" aria-label="Toggle sidebar" aria-controls="sidebar">
           ☰</button
-        ><div class="heading"><strong id="chat-title">New chat</strong><span id="model">Spareloom</span></div>
+        ><div class="heading"><strong id="chat-title">New chat</strong><label class="model-label">Model <select id="model" aria-label="Choose a model"><option value="">Connecting…</option></select></label></div>
         <span class="status"
           ><i id="lamp"></i><span id="status">Connecting…</span></span
         ><button id="signin">Sign in</button>
@@ -73,6 +75,7 @@
             required
           ></textarea>
           <div class="actions">
+            <button type="button" id="cancel" hidden>Stop generating</button>
             <small>Ctrl + Enter to send</small
             ><button
               id="send"
@@ -85,7 +88,7 @@
           </div>
         </form>
         <p class="privacy">
-          Use public or fictional content. The operator can read your messages.
+          Use public or fictional content. Invited operators serving this model can read your messages and recent context.
         </p>
       </footer>
     </main>

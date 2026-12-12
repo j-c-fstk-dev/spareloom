@@ -23,11 +23,12 @@ function render(s) {
   el("stop").disabled = s.draining;
   el("stop").textContent = generatingSince ? "Finish request and go offline" : "Go offline";
   el("notice").textContent = s.message || latestError;
+  el("earnings").textContent = Number(s.earnings || 0).toFixed(1) + " simulated credits earned · no cash value";
   el("empty").hidden = Boolean(s.activity.length);
   el("activity").replaceChildren(...s.activity.map(a => {
     const item = document.createElement("li");
     item.textContent = (a.state === "completed" ? "Completed" : "Failed") +
-      " · " + a.elapsed + "s total" + (a.first == null ? "" : " · first text " + a.first + "s");
+      " · " + (a.earned || 0) + " test credits · " + a.elapsed + "s total" + (a.first == null ? "" : " · first text " + a.first + "s");
     return item;
   }));
 }

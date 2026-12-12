@@ -1,7 +1,7 @@
-Download the amd64 Debian package and open it with your package installer. Kali, Debian and Ubuntu users can also install it from Downloads:
+Spareloom Operator 0.2.0 connects an invited Linux machine to the multi-node pilot. Download the amd64 Debian package and open it with your package installer, or run:
 
-    sudo apt install ./spareloom-operator_0.1.1_amd64.deb
+    sudo apt install ./spareloom-operator_0.2.0_amd64.deb
 
-Start Ollama locally and install at least one chat model. Apply migrations through 005_chat_context_usage.sql before upgrading the app. This version sends recent turns and reports model-provided input and output token counts. Stop any running command-line worker. Open Spareloom Operator from your application menu, choose a model and sign in with the registered operator account. The app loads public project settings from https://spareloom.netlify.app/config.json. It keeps credentials in process memory for the session. Operator activity shows timings and outcomes. Use Go offline before closing the window.
+Existing operators should finish active work, go offline, close the old app, and upgrade. The project administrator applies migration 006_network_pilot.sql before connecting the new client. The previous single-node protocol is retired. Start Ollama locally, install a chat model, open Spareloom Operator, enter the registered operator account and choose one model. The exact model digest is advertised automatically. Start one agent per Linux installation and user. Create a distinct machine ID for cloned machines.
 
-This pilot supports one registered operator and one active machine. A desktop session takes the place of the command-line worker. Verify the package with SHA256SUMS. The bundled Python worker is included; Ollama and its models are installed separately.
+The desktop loads public settings from https://spareloom.netlify.app/config.json. No router setup is required. The operator processes readable messages. Use public or fictional prompts. Activity shows request times and simulated earnings. Credits have no monetary value. Go offline drains active work before closing the worker. Verify the downloaded package against SHA256SUMS.

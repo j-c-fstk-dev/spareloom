@@ -4,8 +4,13 @@ let config,
   token,
   online = false,
   busy = false;
-let activeChat, accountId;
+let activeChat, accountId, currentRequest, catalog = [];
+let stopping = false, preferredModel = "";
 function controls() {
+  el("credits").hidden = !token;
+  el("cancel").hidden = !busy || !currentRequest;
+  el("cancel").disabled = stopping;
+  el("model").disabled = busy || !catalog.length;
   el("new").disabled = busy;
   for (const link of el("recents").children) link.disabled = busy;
   el("send").disabled = !token || !online || busy;
@@ -39,7 +44,7 @@ async function api(path, body, auth = token) {
   }
   return data;
 }
-const rpc = (name, body = {}) => api("/rest/v1/rpc/pilot_" + name, body);
+const rpc = (name, body = {}) => api("/rest/v1/rpc/net_" + name, body);
 async function retryRequest(call, deadline, statusLabel) {
   let delay = 1500;
   while (true) {
@@ -66,19 +71,64 @@ async function retryRequest(call, deadline, statusLabel) {
   }
 }
 
-async function status() {
-  try {
-    const node = await rpc("status");
-    online = Boolean(node?.online);
-    el("model").textContent = node?.model || "Awaiting registration";
-    el("status").textContent = online ? "Node online" : "Node offline";
-  } catch {
-    online = false;
-    el("status").textContent = "Network unavailable";
-  }
+function modelStatus() {
+  const selected = catalog.find(item => item.model_key === el("model").value);
+  online = Boolean(selected);
+  el("status").textContent = selected
+    ? `${selected.idle}/${selected.nodes} nodes free` : "No nodes online";
   el("lamp").classList.toggle("online", online);
   controls();
 }
+el("model").onchange = () => { preferredModel = el("model").value; modelStatus(); };
+
+async function wallet() {
+  if (!token) return;
+  const data = await rpc("wallet");
+  if (!data) return;
+  el("balance").textContent = `${data.available} available · ${data.held} reserved · ${data.spent} used`;
+  el("receipts").replaceChildren(...(data.recent || []).map(row => {
+    const li = document.createElement("li");
+    li.textContent = `${row.model.split("@")[0]} · ${row.charge} credits · ${new Date(row.time).toLocaleTimeString()}`;
+    return li;
+  }));
+}
+async function refreshWallet() {
+  try { await wallet(); } catch { el("balance").textContent = "Balance unavailable."; }
+}
+async function status() {
+  try {
+    const rows = await rpc("catalog");
+    const selected = preferredModel || el("model").value;
+    if (JSON.stringify(rows) !== JSON.stringify(catalog) || !rows.length || !el("model").options.length) {
+      catalog = rows;
+      const choices = rows.map(row => {
+        const [name, hash] = row.model_key.split("@");
+        return new Option(`${name} · ${hash.slice(0,8)}`, row.model_key);
+      });
+      if (selected && !rows.some(row => row.model_key === selected)) {
+        choices.push(new Option(selected.split("@")[0] + " · offline", selected));
+      }
+      if (!choices.length) choices.push(new Option("No models available", ""));
+      el("model").replaceChildren(...choices);
+      if (selected) el("model").value = selected;
+      preferredModel = el("model").value;
+    }
+    modelStatus();
+  } catch {
+    online = false;
+    el("status").textContent = "Network unavailable";
+    el("lamp").classList.remove("online");
+    controls();
+  }
+}
+el("credits").ontoggle = () => { if (el("credits").open) refreshWallet(); };
+el("cancel").onclick = async () => {
+  if (!currentRequest || stopping) return;
+  stopping = true;
+  controls();
+  try { await rpc("cancel", {request_id: currentRequest}); }
+  catch { el("notice").textContent = "Could not confirm cancellation. Try again."; stopping = false; controls(); }
+};
 function selectChat(chat) {
   if (activeChat) {
     activeChat.draft = el("prompt").value;
@@ -164,6 +214,7 @@ el("login").onsubmit = async (event) => {
     }
     accountId = session.user.id;
     token = session.access_token;
+    refreshWallet();
     form.reset();
     if (compact.matches) sidebar(false);
     el("notice").textContent = "";
@@ -177,6 +228,7 @@ el("composer").onsubmit = async (event) => {
   event.preventDefault();
   const prompt = el("prompt").value.trim();
   if (!prompt || !token || !online || busy) return;
+  const model = el("model").value;
   busy = true;
   controls();
   const id = crypto.randomUUID();
@@ -197,7 +249,7 @@ el("composer").onsubmit = async (event) => {
   try {
     try {
       await retryRequest(
-        () => rpc("submit_turn", { request_id: id, message: prompt, previous_id: chat.previousId }),
+        () => rpc("submit", { request_id: id, message: prompt, previous_id: chat.previousId, model }),
         Date.now() + 60000,
         info,
       );
@@ -206,7 +258,10 @@ el("composer").onsubmit = async (event) => {
       if (!error.unconfirmed) throw error;
       // The server may have queued the job even if every acknowledgement was lost.
     }
-    const until = Date.now() + 17 * 60 * 1000;
+    currentRequest = id;
+    controls();
+    refreshWallet();
+    const until = Date.now() + 35 * 60 * 1000;
     while (Date.now() < until) {
       const result = await retryRequest(
         () => rpc("result", { request_id: id }),
@@ -238,12 +293,14 @@ el("composer").onsubmit = async (event) => {
         history.textContent = Number.isInteger(result.context_turns)
           ? `Previous exchanges sent: ${result.context_turns}`
           : "Context unavailable with this operator version.";
-        details.append(summary, timing, usage, history);
+        const receipt = document.createElement("small");
+        receipt.textContent = `${model.split("@")[0]} · ${result.charge ?? 0} test credits · ${result.attempts} attempt(s) · assigned after ${Math.round(result.queue_s || 0)}s`;
+        details.append(summary, timing, usage, history, receipt);
         info.replaceWith(details);
         return;
       }
       if (result.state === "expired" || result.state === "failed") {
-        const reason = result.state === "expired"
+        const reason = result.reason === "cancelled" ? "Stopped. No credits used." : result.state === "expired" || result.reason === "expired"
           ? "Request expired."
           : "Generation stopped before the answer was complete.";
         info.className = "problem";
@@ -255,7 +312,7 @@ el("composer").onsubmit = async (event) => {
       info.textContent = first
         ? "Writing…"
         : result.state === "queued"
-          ? "Waiting for the node…"
+          ? (result.reason === "rerouting" ? "Waiting for another matching node…" : "Waiting for a matching node…")
           : `Waiting for the first words… ${Math.floor(performance.now() / 1000 - start / 1000)}s`;
       await wait(1500);
     }
@@ -265,7 +322,10 @@ el("composer").onsubmit = async (event) => {
     info.textContent = err.message;
   } finally {
     busy = false;
+    currentRequest = null;
+    stopping = false;
     controls();
+    refreshWallet();
   }
 };
 try {

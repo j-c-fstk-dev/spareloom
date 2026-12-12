@@ -1,88 +1,47 @@
 # Spareloom
 
-A community-powered inference platform for open-weight models. The first milestone connects a browser to one invited operator's local model over outbound HTTPS. The web app is static. Supabase hosts authentication and the request queue. Run the worker on the machine that runs inference.
+Share local Ollama inference with invited testers. The browser and operator communicate with managed Supabase over HTTPS. The pilot routes work to available Linux nodes by exact model name and digest. The chat supports streamed text, recent context, cancellation and simulated credit receipts.
 
-## Try the single-node pilot
+## Join the closed pilot
 
-You need a Supabase project, Python 3.10+, Node.js 18+ for web configuration, and a local llama.cpp server with a compatible GGUF model. Use public or fictional prompts. The operator can read the request. Prompts and answers are stored in the project's private jobs table until deleted. Pilot usage is free.
+**Tester:** ask the organizer for an account, sign in at [the chat](https://spareloom.netlify.app), select a model and send a public or fictional prompt. The model menu shows matching online capacity. Operators serving that model can read the prompt and recent context. New chat starts a separate thread; reloading clears the visible chats. Expand Response details for usage and latency. Open Test credits in the sidebar for the balance and latest receipts.
 
-### 1. Set up Supabase
+**Operator:** ask for an operator invitation, start Ollama with at least one local chat model and install the Linux amd64 .deb from [Releases](https://github.com/j-c-fstk-dev/spareloom/releases/tag/operator-v0.2.0). Follow the [desktop setup](operator/RELEASE.md). One process serves one model and one request at a time. Different operators can serve different models. For failover tests, run the same model artifact on at least two separate installations.
 
-In the SQL Editor, run [the migration](supabase/migrations/001_pilot.sql) once in a fresh project. Then run [002_response_progress.sql](supabase/migrations/002_response_progress.sql). Next apply [003_cpu_stream_deadline.sql](supabase/migrations/003_cpu_stream_deadline.sql). Existing pilots should apply only missing migrations in order, redeploy the web app and restart the updated worker. In Authentication → Users, create two confirmed email/password accounts, one for the tester and a separate one for the operator. Disable public signups for the closed pilot. Copy the two user IDs. Replace the placeholders before running:
+## Upgrade the existing pilot
 
-```sql
-insert into spareloom.members (id) values ('TESTER_AUTH_UUID');
-insert into spareloom.node (owner_id, model) values ('OPERATOR_AUTH_UUID', 'pilot-model');
-```
-
-Only enrolled testers can submit requests. Only the configured operator can claim or finish them. The public status endpoint exposes the model alias and availability. Job contents can be read by the requesting account and by the operator during processing.
-
-### 2. Start local inference
-
-Install a llama.cpp build for your operating system and GPU. Download a model licensed for your intended use and record its revision and quantization. Use the same alias as the node registration:
-
-```sh
-llama-server -m /path/to/model.gguf --alias pilot-model --host 127.0.0.1 --port 8080 -ngl 99 -c 4096
-```
-
-Check GPU offload in the server output. Reduce offloaded layers if VRAM is insufficient. Fetch the model list from the same computer:
-
-```sh
-curl http://127.0.0.1:8080/v1/models
-```
-
-### 3. Start the worker
-
-From the repository root in a second Bash terminal:
-
-```sh
-export SUPABASE_URL='https://YOUR_PROJECT.supabase.co'
-export SUPABASE_PUBLISHABLE_KEY='sb_publishable_...'
-export MODEL_ID='pilot-model'
-export OPERATOR_EMAIL='operator@example.com'
-read -rsp 'Operator password: ' OPERATOR_PASSWORD && echo
-export OPERATOR_PASSWORD
-python3 agent/worker.py
-```
-
-The worker checks model availability and asks for one job every three seconds while idle. During generation it sends a heartbeat every five seconds. Ctrl+C stops it. After twenty seconds without a heartbeat the node counts as offline. An unfinished request expires. Run a single worker process for this pilot.
-
-### 4. Open the workspace
-
-For Netlify, import the repository, set **SUPABASE_URL** and **SUPABASE_PUBLISHABLE_KEY** as build environment variables, then deploy. The included netlify.toml sets the build command and publish directory. Both values become public browser configuration. Keep the operator password, model configuration and all privileged keys off the web host.
-
-For local development, use the same two public environment variables:
-
-```sh
-node web/configure.mjs
-python3 -m http.server 5173 --bind 127.0.0.1 --directory web
-```
-
-Open http://localhost:5173 and sign in with the tester account. For the phone test use the HTTPS Netlify URL over cellular data.
-
-### Acceptance run
-
-1. Check that the exact registered model is online. Ask the model to write a two-sentence greeting. Observe the queue, generation status and complete response.
-2. Stop the worker. Within roughly 30 seconds the browser should show the node as offline and disable sending. Restart the worker and send again.
-3. Stop the worker during generation. The request should expire within three minutes of the last saved progress (or claim). Another request can then be submitted.
-4. Test a second tester account. Its result lookup for the first tester's request must return null. A tester calling the worker claim endpoint must receive an error.
-5. Record GPU, VRAM, model revision, quantization, context, input length and elapsed time for the same prompt across machines. Verify GPU performance on real hardware.
-
-Apply [005_chat_context_usage.sql](supabase/migrations/005_chat_context_usage.sql) and upgrade to Operator 0.1.1 for multi-turn requests. The agent reads OpenAI-compatible SSE from the model server, publishes cumulative partial answers at most once per 1.5 seconds, and finalizes the full response. The browser polls the private result and displays elapsed time from submit to first visible text and completion. Ctrl+Enter sends. Enter inserts a newline. The sidebar lists chats opened in this tab. New chat starts a separate view. Each chat links to its last completed reply. The operator sends up to six previous complete exchanges within an 8,000-character input budget including the new prompt. Model context limits may truncate this further. Response details show exchanges sent and runtime-reported input/output token counts when available. Completed turn timings are under Response details. Login tokens and the visible thread live in tab memory. Reload or sign out clears the screen. Sign in again when a session expires. Queue waiting time is limited to one minute; each growing partial response renews a three-minute lease, up to 16 minutes from submission. The worker allows 15 minutes of generation, with a 150-second idle timeout. A failed request retains its last saved partial response. Schedule deletion according to the retention period communicated to participants. For example, run the following daily if the pilot adopts a one-day retention window:
+1. Drain old workers and allow outstanding requests to finish. Close all old desktop instances.
+2. Run [migration 006](supabase/migrations/006_network_pilot.sql) once in the existing Supabase project's SQL Editor. New projects run all numbered migrations in order. Historical jobs remain readable to their owners. The previous singleton operator is enrolled into the network and existing testers receive test balances.
+3. Deploy main to Netlify with SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY as build variables. netlify.toml sets the build and web directory. Refresh the site. Upgrade every worker to 0.2.0.
+4. Create a confirmed email/password user per invited person under Authentication → Users. Keep public signups disabled. Use the user's actual UID in the applicable statements:
 
 ```sql
-delete from spareloom.jobs where created_at < now() - interval '1 day';
+insert into spareloom.members(id) values ('TESTER_AUTH_UUID') on conflict do nothing;
+insert into spareloom.operators(id) values ('OPERATOR_AUTH_UUID') on conflict do nothing;
 ```
 
-## Roadmap
+To retire an operator, set enabled=false on their spareloom.operators row. Nodes stop receiving work and disappear from the catalogue. A participant may have either or both roles. Use separate accounts during acceptance testing. For local web development, run `node web/configure.mjs` with the same public variables and `python3 -m http.server 5173 --directory web`.
 
-1. Validate the same licensed model on real GPUs and complete the first cellular chat.
-2. Add conversation context and cancellation.
-3. Add a second node, model-version matching, routing and failover.
-4. Exercise metering and operator earnings with test credits.
-5. Run a closed pilot and measure cost per completed task and earnings per available hour.
-6. Introduce paid credits and reconciled operator payouts after pilot economics and regional payment requirements are validated.
+**CLI alternative:** export SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, OPERATOR_EMAIL, MODEL_ID and MODEL_BASE_URL (http://127.0.0.1:11434/v1 for Ollama). Run `python3 agent/worker.py` and enter the operator password. Standalone llama.cpp operators must additionally set MODEL_SHA256 to the hex digest of their model file. Routing identity is reported by invited hosts; the pilot does not provide hardware attestation.
 
-## Linux operator app
+## How test credits work
 
-Download the amd64 .deb from [GitHub Releases](https://github.com/j-c-fstk-dev/spareloom/releases). The Rust/Tauri desktop app bundles the Python worker and discovers installed local Ollama models. Existing pilots also apply [migration 004](supabase/migrations/004_operator_model.sql) before connecting through the app. Follow the [operator installation and first-run instructions](operator/RELEASE.md). To build, use the dependencies and packaging command in the Linux operator release workflow. Bump the version before publishing a new installer.
+Each enrolled tester starts with 1,000 simulated credits. Each active request holds 100 credits. The final charge is one credit per started 100 input + output tokens, capped at 100 per request. For example, 60 input and 13 output tokens cost one test credit. The operator earns 0.8 and the platform share is 0.2. Failed, expired and cancelled requests cost zero. A completed result without both usage counts is complimentary. These are pilot parameters. Credits have no cash value or payout.
+
+Receipts are immutable through client APIs and unique per job. Only the winning attempt settles. Availability is computed from the grant, current holds and finalized receipts. To top up a tester manually, increase test_grant on their members row. The figures are based on trusted pilot operators' model-reported usage; independent metering is a prerequisite for real billing.
+
+## Routing and recovery
+
+An idle online node atomically claims the oldest matching queued request. Active attempts receive a unique lease, renewed by heartbeat. A lost node is stale after 30 seconds. Queued work waits up to 60 seconds. If the node disappears or reports a generation failure before publishing text, another node with the same model and digest can claim one retry. After partial text is visible, interruption preserves the partial response and releases the hold. A stale worker cannot publish, complete or earn credit for a reassigned job. Cleanup runs on claims, submissions and result polling. Session heartbeats fence duplicate desktop instances. The browser may retry an uncertain submission with the same request ID.
+
+Cancellation atomically invalidates the lease; the worker checks during streaming and on a three-second heartbeat, and closes the local inference connection. The model server controls how promptly it releases compute. New prompts include up to six completed exchanges of that chat within an 8,000-character input budget. First-text timing at the node includes model load; browser timing also includes network and polling.
+
+## Before inviting a wider group
+
+1. Register two nodes with the same artifact and connect two tester accounts. Send simultaneously. Each request should run once and produce a separate receipt.
+2. Switch one node to a different model or digest. Confirm both choices appear and that messages reach the selected artifact.
+3. Interrupt a worker before it publishes text. Watch the surviving node take the retry. Repeat after first text and check for a partial response and zero charge.
+4. Cancel a long request. Confirm the local worker returns to Ready and that the next request succeeds. Compare the tester's balance with the operator's earnings.
+5. Check the two-node test over separate home connections, including reconnect, Ollama startup latency and weak hardware. Share the app version, model name/digest prefix, request time and observed state with the organizer when reporting problems.
+
+Administrators can inspect spareloom.nodes, spareloom.jobs and spareloom.receipts with the SQL Editor. Keep the private schema out of the Data API's exposed schemas. Communicate your retention period. When pruning old jobs, filter to terminal rows; the separate receipts table preserves financial simulation totals.
